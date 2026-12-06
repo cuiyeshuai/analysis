@@ -1082,7 +1082,7 @@ theorem IsElementary.partition {d:ℕ} {E: Set (EuclideanSpace' d)}
   conv => rhs; ext T; rhs; lhs; rhs; ext B; rhs; ext h; rw [hU B h]
   classical
   use T'.filter (fun J ↦ ∃ B, ∃ h:B ∈ S, J ∈ Subtype.val '' (U B h))
-  simp; split_ands
+  simp; constructor
   . apply hT'.subset; intro _; simp; tauto
   ext; simp; grind
 
@@ -1787,7 +1787,7 @@ example :
     . norm_num
     by_contra!; simp [-Box.mk.injEq] at this
   rw [Set.pairwiseDisjoint_iff]
-  simp [T]; split_ands <;> intro ⟨ x, hx ⟩ <;> grind
+  simp [T]; constructor <;> intro ⟨ x, hx ⟩ <;> grind
 
 /-- Elementary measure is always non-negative. -/
 lemma IsElementary.measure_nonneg {d:ℕ} {E: Set (EuclideanSpace' d)} (hE: IsElementary E) :

@@ -47,7 +47,7 @@ theorem _root_.HasDerivWithinAt.of_inverse_of_zero_deriv {X Y: Set ℝ} {f: ℝ 
   (hcluster: ClusterPt x₀ (.principal (X \ {x₀})))
   (hf: HasDerivWithinAt f 0 X x₀) :
   ¬ DifferentiableWithinAt ℝ g Y y₀ := by
-  by_contra this; rw [DifferentiableWithinAt.iff] at this; choose _ hg using this
+  by_contra this; rw [DifferentiableWithinAt.iff] at this; obtain ⟨_, hg⟩ := this
   apply hf.of_inverse at hg <;> grind
 
 example : ¬ DifferentiableWithinAt ℝ (fun x:ℝ ↦ x^(1/3:ℝ)) (.Ici 0) 0 := by

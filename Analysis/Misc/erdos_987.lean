@@ -23,7 +23,7 @@ theorem Erdos_987 (z: ℕ → Circle) :
   have hC' : (C:EReal) < (C+1:ℝ) := by norm_cast; linarith
   rw [←hC] at hC'; clear hC h this
   replace hC' := eventually_lt_of_limsup_lt hC'; rw [eventually_atTop] at hC'
-  choose k₀ hk₀ using hC'
+  obtain ⟨k₀, hk₀⟩ := hC'
   replace hk₀ : ∀ k ≥ k₀, ∃ N, ∀ n ≥ N, ‖∑ j ∈ range n, ((z j)^k:ℂ)‖ < C+1 := by
     peel hk₀ with k _ hk₀
     replace hk₀ := eventually_lt_of_limsup_lt hk₀; rw [eventually_atTop] at hk₀
@@ -43,7 +43,7 @@ theorem Erdos_987 (z: ℕ → Circle) :
       _ = _ := by ring
   generalize hC : 2*(C+1) = C'; rw [hC] at hN; clear N z hC C
   have (n K:ℕ) : n*K^2 ≤ K^2 * (C')^2 + K*((2*k₀)*n^2) := by
-    specialize hN K; choose w hw using hN
+    specialize hN K; obtain ⟨w, hw⟩ := hN
     calc
     _ = ∑ x ∈ range n, (K:ℝ)^2 := by simp
     _ = ∑ j ∈ range n, ∑ j' ∈ range n, (if j = j' then (K:ℝ)^2 else 0) := by

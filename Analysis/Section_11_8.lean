@@ -64,7 +64,7 @@ noncomputable abbrev jump (f: ℝ → ℝ) (x₀:ℝ) : ℝ :=
 theorem right_lim_of_continuous {X:Set ℝ} {f: ℝ → ℝ} {x₀:ℝ}
   (h : ∃ ε>0, .Ico x₀ (x₀+ε) ⊆ X) (hf: ContinuousWithinAt f X x₀) :
   right_lim f x₀ = f x₀ := by
-  choose ε hε hX using h
+  obtain ⟨ε, hε, hX⟩ := h
   apply right_lim_def
   rw [ContinuousWithinAt.eq_1] at hf
   replace hf : (nhdsWithin x₀ (.Ioo x₀ (x₀ + ε))).Tendsto f  (nhds (f x₀)) :=
@@ -81,7 +81,7 @@ theorem right_lim_of_continuous {X:Set ℝ} {f: ℝ → ℝ} {x₀:ℝ}
 theorem left_lim_of_continuous {X:Set ℝ} {f: ℝ → ℝ} {x₀:ℝ}
   (h : ∃ ε>0, .Ioc (x₀-ε) x₀ ⊆ X) (hf: ContinuousWithinAt f X x₀) :
   left_lim f x₀ = f x₀ := by
-  choose ε hε hX using h
+  obtain ⟨ε, hε, hX⟩ := h
   apply left_lim_def
   rw [ContinuousWithinAt.eq_1] at hf
   replace hf : (nhdsWithin x₀ (.Ioo (x₀ - ε) x₀)).Tendsto f (nhds (f x₀)) :=
@@ -100,7 +100,7 @@ theorem jump_of_continuous {X:Set ℝ} {f: ℝ → ℝ} {x₀:ℝ}
   (h : X ∈ nhds x₀) (hf: ContinuousWithinAt f X x₀) :
   jump f x₀ = 0 := by
   rw [mem_nhds_iff_exists_Ioo_subset] at h
-  choose l u hx₀ hX using h; simp at hx₀
+  obtain ⟨l, u, hx₀, hX⟩ := h; simp at hx₀
   have hl : ∃ ε>0, .Ioc (x₀-ε) x₀ ⊆ X :=
     ⟨ x₀-l, by linarith, Set.Subset.trans (by intro x ⟨h1, h2⟩; exact ⟨by linarith, by linarith⟩) hX ⟩
   have hu : ∃ ε>0, .Ico x₀ (x₀+ε) ⊆ X :=
@@ -376,7 +376,7 @@ theorem Partition.sum_of_α_length  {I: BoundedInterval} (P: Partition I) (α: �
   simp only [max_eq_right_iff, sub_nonpos, not_le] at h
   have : ∃ K L : BoundedInterval, K ∈ P ∧ I.joins' L K := by
     by_cases hI' : I.b ∈ I
-    · choose K hK hbK using (P.exists_unique I.b hI').exists
+    · obtain ⟨K, hK, hbK⟩ := (P.exists_unique I.b hI').exists
       have hKI : K ⊆ I := P.contains K hK
       by_cases hsub : Subsingleton (K : Set ℝ)
       · simp_all [mem_iff]
@@ -395,7 +395,7 @@ theorem Partition.sum_of_α_length  {I: BoundedInterval} (P: Partition I) (α: �
       have hKI' := _root_.trans (_root_.trans K.Ioo_subset hKI) I.subset_Icc
       simp only [subset_iff] at hKI'
       have hKb : K.b = I.b := by
-        rw [le_antisymm_iff]; split_ands
+        rw [le_antisymm_iff]; constructor
         · apply csSup_le_csSup bddAbove_Icc (by simp [hsub]) at hKI'
           simp_all [csSup_Ioo hsub, csSup_Icc (le_of_lt h)]
         have := K.subset_Icc _ hbK; simp [mem_iff] at this; exact this.2
@@ -421,7 +421,7 @@ theorem Partition.sum_of_α_length  {I: BoundedInterval} (P: Partition I) (α: �
         | Ioc c₂ b₂ => use Ioc a₁ c₂, hK; simp_all; apply BoundedInterval.join_Ioc_Ioc' <;> order
         | Ico _ _ => simp [mem_iff, subset_iff] at *; grind
       | Ico _ _ => simp [mem_iff] at hI'
-    choose c hc hK using P.exist_right h hI'
+    obtain ⟨c, hc, hK⟩ := P.exist_right h hI'
     cases I with
     | Ioo a₁ b₁ =>
       obtain hK | hK := hK <;> simp_all [mem_iff]
@@ -466,7 +466,7 @@ theorem Partition.sum_of_α_length  {I: BoundedInterval} (P: Partition I) (α: �
           have heq := (P.exists_unique x hIx).unique ⟨hJP, hx⟩ ⟨hK, hxK⟩
           exact hJK heq
     }, rfl⟩
-  choose P' hP' using hP'_ex
+  obtain ⟨P', hP'⟩ := hP'_ex
   rw [hα_join α, ← Finset.add_sum_erase _ _ hK, ← hP', add_comm]
   congr 1
   apply hn
@@ -1258,12 +1258,12 @@ lemma RS_integral_bound_lower_of_bounded {f:ℝ → ℝ} {M:ℝ} {I: BoundedInte
 lemma RS_integral_bound_upper_nonempty {f:ℝ → ℝ} {I: BoundedInterval} (h: BddOn f I)
   {α:ℝ → ℝ} (hα: Monotone α) :
   ((PiecewiseConstantOn.RS_integ · I α) '' {g | MajorizesOn g f I ∧ PiecewiseConstantOn g I}).Nonempty := by
-  choose M h using h; exact Set.nonempty_of_mem (RS_integral_bound_upper_of_bounded h hα)
+  obtain ⟨M, h⟩ := h; exact Set.nonempty_of_mem (RS_integral_bound_upper_of_bounded h hα)
 
 lemma RS_integral_bound_lower_nonempty {f:ℝ → ℝ} {I: BoundedInterval} (h: BddOn f I)
   {α:ℝ → ℝ} (hα: Monotone α) :
   ((PiecewiseConstantOn.RS_integ · I α) '' {g | MinorizesOn g f I ∧ PiecewiseConstantOn g I}).Nonempty := by
-  choose M h using h; exact Set.nonempty_of_mem (RS_integral_bound_lower_of_bounded h hα)
+  obtain ⟨M, h⟩ := h; exact Set.nonempty_of_mem (RS_integral_bound_lower_of_bounded h hα)
 
 lemma RS_integral_bound_lower_le_upper {f:ℝ → ℝ} {I: BoundedInterval} {a b:ℝ}
   {α:ℝ → ℝ} (hα: Monotone α)
@@ -1390,9 +1390,9 @@ theorem RS_integ_of_uniform_cts {I: BoundedInterval} {f:ℝ → ℝ} (hf: Unifor
   have h_eps : ∀ ε > 0, upper_RS_integral f I α - lower_RS_integral f I α ≤ ε * α[I]ₗ := by
     intro ε hε
     rw [UniformContinuousOn.iff] at hf
-    choose δ hδ hf using hf ε hε
+    obtain ⟨δ, hδ, hf⟩ := hf ε hε
     simp [Real.Close, Real.dist_eq] at hf
-    choose N hN using exists_nat_gt ((b - a) / δ)
+    obtain ⟨N, hN⟩ := exists_nat_gt ((b - a) / δ)
     have hNpos : 0 < N := by
       have : 0 < (b - a) / δ := by positivity
       rify; order

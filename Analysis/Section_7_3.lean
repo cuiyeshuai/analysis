@@ -41,13 +41,13 @@ theorem Series.converges_of_nonneg_iff {s: Series} (h: s.nonneg) : s.converges �
       apply S.bounded_of_convergent
       rw [Chapter6.Sequence.converges_iff_Tendsto']
       grind
-    choose M hpos hM using this
+    obtain ⟨M, hpos, hM⟩ := this
     use M; peel hM with N hM
     exact (le_abs_self _).trans hM
   intro hbound
   obtain hinfin | hfin := tendsto_atTop_of_monotone (partial_of_nonneg h)
-  . choose M hM using hbound
-    choose N hN using (hinfin.eventually_gt_atTop M).exists
+  . obtain ⟨M, hM⟩ := hbound
+    obtain ⟨N, hN⟩ := (hinfin.eventually_gt_atTop M).exists
     grind
   assumption
 
@@ -180,7 +180,7 @@ theorem Series.cauchy_criterion {s:Series} (hm: s.m = 1) (hs:s.nonneg) (hmono: �
     induction' K with K hK
     . simp [S,T,Series.partial, hm, t]; grind
     observe h2K : 1 ≤ 2^K; observe h2K' : 1 ≤ 2^(K+1)
-    choose hK1 hK2 using hK
+    obtain ⟨hK1, hK2⟩ := hK
     have claim1 : T (K + 1) = T K + 2^(K+1) * s.seq (2^(K+1)) := by apply t.partial_succ; grind
     have claim2a : S (2^(K+1)) ≥ S (2^K) + 2^K * s.seq (2^(K+1)) := calc
       _ = S (2^K) + ∑ n ∈ .Ioc (2^K) (2^(K+1)), s.seq n := by

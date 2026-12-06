@@ -31,7 +31,7 @@ lemma ratPow_continuous {x α:ℝ} (hx: x > 0) {q: ℕ → ℚ}
  (hq: ((fun n ↦ (q n:ℝ)):Sequence).TendsTo α) :
  ((fun n ↦ x^(q n:ℝ)):Sequence).Convergent := by
   -- This proof is rearranged slightly from the original text.
-  choose M hM hbound using bounded_of_convergent ⟨ α, hq ⟩
+  obtain ⟨M, hM, hbound⟩ := bounded_of_convergent ⟨ α, hq ⟩
   obtain h | rfl | h := lt_trichotomy x 1
   . -- [Exercise solution]
     have hx_inv : 1 < x⁻¹ := (one_lt_inv₀ hx).mpr h
@@ -39,8 +39,8 @@ lemma ratPow_continuous {x α:ℝ} (hx: x > 0) {q: ℕ → ℚ}
     have hle1 : x ≤ 1 := h.le
     rw [←Cauchy_iff_convergent]
     intro ε hε
-    choose K hK hclose using lim_of_roots hx_inv_pos (ε * x ^ M) (by positivity)
-    choose N hN hq using IsCauchy.convergent ⟨ α, hq ⟩ (1 / (K + 1 : ℝ)) (by positivity)
+    obtain ⟨K, hK, hclose⟩ := lim_of_roots hx_inv_pos (ε * x ^ M) (by positivity)
+    obtain ⟨N, hN, hq⟩ := IsCauchy.convergent ⟨ α, hq ⟩ (1 / (K + 1 : ℝ)) (by positivity)
     simp [CloseSeq, dist_eq] at hclose hK hN
     lift N to ℕ using hN
     lift K to ℕ using hK
@@ -91,8 +91,8 @@ lemma ratPow_continuous {x α:ℝ} (hx: x > 0) {q: ℕ → ℚ}
   have h': 1 ≤ x := by linarith
   rw [←Cauchy_iff_convergent]
   intro ε hε
-  choose K hK hclose using lim_of_roots hx (ε*x^(-M)) (by positivity)
-  choose N hN hq using IsCauchy.convergent ⟨ α, hq ⟩ (1/(K+1:ℝ)) (by positivity)
+  obtain ⟨K, hK, hclose⟩ := lim_of_roots hx (ε*x^(-M)) (by positivity)
+  obtain ⟨N, hN, hq⟩ := IsCauchy.convergent ⟨ α, hq ⟩ (1/(K+1:ℝ)) (by positivity)
   simp [CloseSeq, dist_eq] at hclose hK hN
   lift N to ℕ using hN
   lift K to ℕ using hK
@@ -148,15 +148,15 @@ lemma ratPow_lim_uniq {x α:ℝ} (hx: x > 0) {q q': ℕ → ℚ}
   intro ε hε
   have h1 := lim_of_roots hx
   have h2 := tendsTo_inv h1 (by norm_num)
-  choose K1 hK1 h3 using h1 ε hε
-  choose K2 hK2 h4 using h2 ε hε
+  obtain ⟨K1, hK1, h3⟩ := h1 ε hε
+  obtain ⟨K2, hK2, h4⟩ := h2 ε hε
   simp [Inv.inv] at hK1 hK2
   lift K1 to ℕ using hK1; lift K2 to ℕ using hK2
   simp [inv_coe] at h4
   set K := max K1 K2
   have hr := tendsTo_sub hq hq'
   rw [sub_coe] at hr
-  choose N hN hr using hr (1 / (K + 1:ℝ)) (by positivity)
+  obtain ⟨N, hN, hr⟩ := hr (1 / (K + 1:ℝ)) (by positivity)
   refine ⟨ N, by simp_all, ?_ ⟩
   intro n hn; simp at hn
   specialize h3 K (by simp [K]); specialize h4 K (by simp [K])
@@ -170,17 +170,17 @@ lemma ratPow_lim_uniq {x α:ℝ} (hx: x > 0) {q q': ℕ → ℚ}
     have h6 : x ^ (r n.toNat : ℝ) ≤ (x ^ (K + 1 : ℝ)⁻¹)⁻¹ := by
       rw [←rpow_neg hx.le]
       exact Real.rpow_le_rpow_of_exponent_ge hx h.le (by simp [r]; linarith)
-    split_ands <;> linarith
+    constructor <;> linarith
   . simp; linarith
   have h5 : x ^ (r n.toNat:ℝ) ≤ x^(K + 1:ℝ)⁻¹ := by gcongr; linarith; simp_all [r]
   have h6 : (x^(K + 1:ℝ)⁻¹)⁻¹ ≤ x ^ (r n.toNat:ℝ) := by
     rw [←rpow_neg (by linarith)]
     gcongr; linarith
     simp [r]; linarith
-  split_ands <;> linarith
+  constructor <;> linarith
 
 theorem Real.eq_lim_of_rat (α:ℝ) : ∃ q: ℕ → ℚ, ((fun n ↦ (q n:ℝ)):Sequence).TendsTo α := by
-  choose q hcauchy hLIM using (Chapter5.Real.equivR.symm α).eq_lim; use q
+  obtain ⟨q, hcauchy, hLIM⟩ := (Chapter5.Real.equivR.symm α).eq_lim; use q
   apply lim_eq_LIM at hcauchy
   simp only [←hLIM, Equiv.apply_symm_apply] at hcauchy
   convert hcauchy; aesop
@@ -207,7 +207,7 @@ lemma Real.rpow_of_rat_eq_ratPow {x:ℝ} (hx: x > 0) {q: ℚ} :
 /-- Proposition 6.7.3(a) / Exercise 6.7.1 -/
 theorem Real.ratPow_nonneg {x:ℝ} (hx: x > 0) (q:ℝ) : rpow x q ≥ 0 := by
   -- [Exercise solution]
-  choose q' hq' using eq_lim_of_rat q
+  obtain ⟨q', hq'⟩ := eq_lim_of_rat q
   have hlim := (Sequence.tendsTo_iff _ _).mp (ratPow_tendsto_rpow hx hq')
   by_contra! hlt
   obtain ⟨N, hN⟩ := hlim (-rpow x q / 2) (by linarith)
@@ -220,8 +220,8 @@ theorem Real.ratPow_nonneg {x:ℝ} (hx: x > 0) (q:ℝ) : rpow x q ≥ 0 := by
 
 /-- Proposition 6.7.3(b) -/
 theorem Real.ratPow_add {x:ℝ} (hx: x > 0) (q r:ℝ) : rpow x (q+r) = rpow x q * rpow x r := by
-  choose q' hq' using eq_lim_of_rat q
-  choose r' hr' using eq_lim_of_rat r
+  obtain ⟨q', hq'⟩ := eq_lim_of_rat q
+  obtain ⟨r', hr'⟩ := eq_lim_of_rat r
   have hq'r' := tendsTo_add hq' hr'
   rw [add_coe] at hq'r'
   convert_to ((fun n ↦ ((q' n + r' n:ℚ):ℝ)):Sequence).TendsTo (q + r) at hq'r'
@@ -304,8 +304,8 @@ theorem Real.ratPow_ratPow {x:ℝ} (hx: x > 0) (q r:ℝ) : rpow (rpow x q) r = r
     intro u v huv
     obtain rfl | huv_lt := eq_or_lt_of_le huv
     · exact ⟨fun _ ↦ le_rfl, fun _ ↦ le_rfl⟩
-    choose u_seq hu_seq using eq_lim_of_rat u
-    choose v_seq hv_seq using eq_lim_of_rat v
+    obtain ⟨u_seq, hu_seq⟩ := eq_lim_of_rat u
+    obtain ⟨v_seq, hv_seq⟩ := eq_lim_of_rat v
     have hu_lim := (Sequence.tendsTo_iff _ _).mp (ratPow_tendsto_rpow hx hu_seq)
     have hv_lim := (Sequence.tendsTo_iff _ _).mp (ratPow_tendsto_rpow hx hv_seq)
     have hu_q := (Sequence.tendsTo_iff _ _).mp hu_seq
@@ -397,7 +397,7 @@ theorem Real.ratPow_ratPow {x:ℝ} (hx: x > 0) (q r:ℝ) : rpow (rpow x q) r = r
       rw [hrpow_neg_val] at hle_left
       rw [one_div] at hle_left hle_right
       exact abs_le.mpr ⟨by linarith [(abs_le.mp hk2).1], by linarith [(abs_le.mp hk1).2]⟩
-  choose r_seq hr_seq using eq_lim_of_rat r
+  obtain ⟨r_seq, hr_seq⟩ := eq_lim_of_rat r
   have hLHS : ((fun n ↦ rpow x (q * (r_seq n : ℝ))) : Sequence).TendsTo (rpow (rpow x q) r) := by
     have h := ratPow_tendsto_rpow hy hr_seq
     have heq : ((fun n ↦ rpow x (q * (r_seq n : ℝ))) : Sequence) =
@@ -442,7 +442,7 @@ theorem Real.ratPow_mono {x y:ℝ} (hx: x > 0) (hy: y > 0) {q:ℝ} (h: q > 0) : 
     set s : ℚ := 1 / ((m : ℚ) + 1)
     have hs_pos : (0 : ℝ) < s := by positivity
     have hs_lt : (s : ℝ) < u := by simpa [s] using hm
-    choose u_seq hu_seq using eq_lim_of_rat u
+    obtain ⟨u_seq, hu_seq⟩ := eq_lim_of_rat u
     have hu_lim := (Sequence.tendsTo_iff _ _).mp (ratPow_tendsto_rpow (by linarith : z > 0) hu_seq)
     have hu_q := (Sequence.tendsTo_iff _ _).mp hu_seq
     have hzs : z ^ (s : ℝ) > 1 := Real.one_lt_rpow hz hs_pos
@@ -459,7 +459,7 @@ theorem Real.ratPow_mono {x y:ℝ} (hx: x > 0) (hy: y > 0) {q:ℝ} (h: q > 0) : 
     linarith [(abs_le.mp h1).2]
   have hmul : ∀ {a b : ℝ}, a > 0 → b > 0 → rpow (a * b) q = rpow a q * rpow b q := by
     intro a b ha hb
-    choose q' hq' using eq_lim_of_rat q
+    obtain ⟨q', hq'⟩ := eq_lim_of_rat q
     have h1 := ratPow_continuous ha hq'
     have h2 := ratPow_continuous hb hq'
     rw [rpow_eq_lim_ratPow (mul_pos ha hb) hq', rpow_eq_lim_ratPow ha hq',
@@ -504,7 +504,7 @@ theorem Real.ratPow_mono_of_gt_one {x:ℝ} (hx: x > 1) {q r:ℝ} : rpow x q > rp
     set s : ℚ := 1 / ((m : ℚ) + 1)
     have hs_pos : (0 : ℝ) < s := by positivity
     have hs_lt : (s : ℝ) < u := by simpa [s] using hm
-    choose u_seq hu_seq using eq_lim_of_rat u
+    obtain ⟨u_seq, hu_seq⟩ := eq_lim_of_rat u
     have hu_lim := (Sequence.tendsTo_iff _ _).mp (ratPow_tendsto_rpow hx0 hu_seq)
     have hu_q := (Sequence.tendsTo_iff _ _).mp hu_seq
     have hxs : x ^ (s : ℝ) > 1 := Real.one_lt_rpow hx hs_pos
@@ -553,7 +553,7 @@ theorem Real.ratPow_mono_of_lt_one {x:ℝ} (hx0: 0 < x) (hx: x < 1) {q r:ℝ} : 
   have hx_inv0 : x⁻¹ > 0 := by positivity
   have h_prod : ∀ s : ℝ, rpow x s * rpow x⁻¹ s = 1 := by
     intro s
-    choose s' hs' using eq_lim_of_rat s
+    obtain ⟨s', hs'⟩ := eq_lim_of_rat s
     have h1 := ratPow_continuous hx0 hs'
     have h2 := ratPow_continuous hx_inv0 hs'
     rw [rpow_eq_lim_ratPow hx0 hs', rpow_eq_lim_ratPow hx_inv0 hs', ←(lim_mul h1 h2).2, mul_coe]
@@ -581,7 +581,7 @@ theorem Real.ratPow_mono_of_lt_one {x:ℝ} (hx0: 0 < x) (hx: x < 1) {q r:ℝ} : 
 /-- Proposition 6.7.3(f) / Exercise 6.7.1 -/
 theorem Real.ratPow_mul {x y:ℝ} (hx: x > 0) (hy: y > 0) (q:ℝ) : rpow (x*y) q = rpow x q * rpow y q := by
   -- [Exercise solution]
-  choose q' hq' using eq_lim_of_rat q
+  obtain ⟨q', hq'⟩ := eq_lim_of_rat q
   have h1 := ratPow_continuous hx hq'
   have h2 := ratPow_continuous hy hq'
   rw [rpow_eq_lim_ratPow (mul_pos hx hy) hq', rpow_eq_lim_ratPow hx hq',

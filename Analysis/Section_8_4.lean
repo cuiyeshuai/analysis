@@ -107,7 +107,7 @@ theorem exist_tendsTo_sup {E: Set ℝ} (hnon: E.Nonempty) (hbound: BddAbove E) :
   have hX : ∀ n, Nonempty (X n) := by
     intro n
     have : 1 / (n+1:ℝ) > 0 := by positivity
-    choose s hs using (lt_csSup_iff hbound hnon).mp (show sSup E - 1 / (n+1:ℝ) < sSup E by linarith)
+    obtain ⟨s, hs⟩ := (lt_csSup_iff hbound hnon).mp (show sSup E - 1 / (n+1:ℝ) < sSup E by linarith)
     use s; simp_all [X]
     refine ⟨ by linarith, le_csSup hbound hs.1 ⟩
   have ⟨ a ⟩ := axiom_of_countable_choice hX
@@ -125,7 +125,7 @@ theorem exist_tendsTo_sup_of_closed {E: Set ℝ} (hnon: E.Nonempty) (hbound: Bdd
   have hX : ∀ n, Nonempty (X n) := by
     intro n
     have : 1 / (n+1:ℝ) > 0 := by positivity
-    choose s hs using (lt_csSup_iff hbound hnon).mp (show sSup E - 1 / (n+1:ℝ) < sSup E by linarith)
+    obtain ⟨s, hs⟩ := (lt_csSup_iff hbound hnon).mp (show sSup E - 1 / (n+1:ℝ) < sSup E by linarith)
     use s; simp_all [X]
     refine ⟨ by linarith, le_csSup hbound hs.1 ⟩
   set a : ℕ → ℝ := fun n ↦ sInf (X n)

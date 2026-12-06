@@ -333,8 +333,8 @@ lemma Real.LUB_claim1 (n : ℕ) {E: Set Real} (hE: Set.Nonempty E) (hbound: BddA
   have hpos : ε.IsPos := by simp [isPos_iff, ε]; positivity
   apply existsUnique_of_exists_of_unique
   . rw [bddAbove_def] at hbound; obtain ⟨ M, hbound ⟩ := hbound
-    choose K _ hK using le_mul hpos M
-    choose L' _ hL using le_mul hpos (-x₀)
+    obtain ⟨K, _, hK⟩ := le_mul hpos M
+    obtain ⟨L', _, hL⟩ := le_mul hpos (-x₀)
     set L := -(L':ℤ)
     have claim1_1 : L * ε < x₀ := by simp [L]; linarith
     have claim1_2 : L * ε ∉ upperBounds E := by grind [upperBound_def]
@@ -348,7 +348,7 @@ lemma Real.LUB_claim1 (n : ℕ) {E: Set Real} (hE: Set.Nonempty E) (hbound: BddA
       convert Real.upperBound_between (n := n) _ _ claim1_2
       . qify; rwa [←gt_iff_lt, gt_of_coe]
       simp [ε] at *; apply upperBound_upper _ hbound; order
-    choose m _ _ hm hm' using claim1_4; use m
+    obtain ⟨m, _, _, hm, hm'⟩ := claim1_4; use m
     have : (m/(n+1):ℚ) = m*ε := by simp [ε]; field_simp
     exact ⟨ by convert hm, by convert hm'; simp [this, sub_mul, ε] ⟩
   grind [upperBound_discrete_unique]
@@ -360,7 +360,7 @@ lemma Real.LUB_claim2 {E : Set Real} (N:ℕ) {a b: ℕ → ℚ}
 : ∀ n ≥ N, ∀ n' ≥ N, |a n - a n'| ≤ 1 / (N+1) := by
     intro n hn n' hn'
     rw [abs_le]
-    split_ands
+    constructor
     . specialize hm1 n; specialize hm2 n'
       have bound1 : ((a-b) n') < a n := by rw [lt_of_coe]; contrapose! hm2; grind [upperBound_upper]
       have bound3 : 1/((n':ℚ)+1) ≤ 1/(N+1) := by gcongr
@@ -390,7 +390,7 @@ theorem Real.LUB_exist {E: Set Real} (hE: Set.Nonempty E) (hbound: BddAbove E): 
     have : LIM b = 0 := LIM.harmonic
     simp [←LIM_sub claim3 hb, S, this]
   rw [isLUB_def, upperBound_def]
-  split_ands
+  constructor
   . intro x hx; apply LIM_of_ge claim3; intro n
     exact (upperBound_def E (a n)).mp (hm1 n) x hx
   intro y hy
@@ -479,7 +479,7 @@ theorem Real.exist_sqrt_two : ∃ x:Real, x^2 = 2 := by
       observe hε1: ε ≤ 1/2
       observe hε2: ε ≤ (x^2-2)/8
       refine' ⟨ ε, hε, _, _ ⟩ <;> linarith
-    choose ε hε1 hε2 hε3 using claim11
+    obtain ⟨ε, hε1, hε2, hε3⟩ := claim11
     have claim12: (x-ε)^2 > 2 := calc
       _ = x^2 - 2 * ε * x + ε * ε := by ring
       _ ≥ x^2 - 2 * ε * 2 + 0 * 0 := by gcongr
@@ -504,7 +504,7 @@ theorem Real.exist_sqrt_two : ∃ x:Real, x^2 = 2 := by
       have hε1: ε ≤ 1/2 := min_le_left _ _
       have hε2: ε ≤ (2 - x^2)/10 := min_le_right _ _
       refine ⟨ ε, hε, ?_, ?_ ⟩ <;> linarith
-    choose ε hε1 hε2 hε3 using claim7
+    obtain ⟨ε, hε1, hε2, hε3⟩ := claim7
     have claim8 : (x+ε)^2 < 2 := calc
       _ = x^2 + (2*x)*ε + ε*ε := by ring
       _ ≤ x^2 + (2*2)*ε + 1*ε := by gcongr

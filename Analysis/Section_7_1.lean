@@ -409,7 +409,7 @@ theorem finite_series_of_finite_series {XX YY:Type*} (X: Finset XX) (Y: Finset Y
     simp [empty_product]
   intro X hX
   have hnon : X.Nonempty := by grind [card_ne_zero]
-  choose x₀ hx₀ using hnon.exists_mem
+  obtain ⟨x₀, hx₀⟩ := hnon.exists_mem
   set X' := X.erase x₀
   have hcard : X'.card = n := by simp [X', card_erase_of_mem hx₀, hX]
   have hunion : X = X' ∪ {x₀} := by ext x; by_cases x = x₀ <;> grind

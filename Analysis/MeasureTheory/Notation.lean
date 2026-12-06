@@ -106,14 +106,14 @@ theorem ENNReal.upward_continuous {x y:ℕ → ENNReal} (hx: Monotone x) (hy: Mo
     subst hx0
     have := tendsto_nhds_unique hx_lim zero_conv
     order
-  choose nx hnx using hx_pos
+  obtain ⟨nx, hnx⟩ := hx_pos
   have hy_pos : ∃ n, 0 < y n := by
     by_contra!
     have hy0 : y = 0 := by ext n; exact nonpos_iff_eq_zero.mp (this n)
     subst hy0
     have := tendsto_nhds_unique hy_lim zero_conv
     order
-  choose ny hny using hy_pos
+  obtain ⟨ny, hny⟩ := hy_pos
   obtain rfl | hx₀' := eq_top_or_lt_top x₀
   . rw [top_mul (by order)]
     obtain hyn' | hyn' := eq_or_ne (y ny) ⊤
@@ -203,15 +203,15 @@ theorem ENNReal.tsum_of_tsum (x: ℕ → ℕ → ENNReal) : ∑' p:ℕ × ℕ, x
           constructor
           . intro h; simp
             rw [Metric.isBounded_iff_subset_closedBall 0] at h
-            choose N hN using h
+            obtain ⟨N, hN⟩ := h
             rw [bddAbove_def]; use ⌊ N ⌋₊
             intro n hn; specialize hN hn; simp [dist] at hN; exact Nat.le_floor hN
           grind [Metric.isBounded_of_bddAbove_of_bddBelow]
         }
-      choose N₁ hN₁ using bddAbove_def.mp F.finite_toSet.isBounded.image_fst.bddAbove
-      choose N₂ hN₂ using bddAbove_def.mp F.finite_toSet.isBounded.image_snd.bddAbove
+      obtain ⟨N₁, hN₁⟩ := bddAbove_def.mp F.finite_toSet.isBounded.image_fst.bddAbove
+      obtain ⟨N₂, hN₂⟩ := bddAbove_def.mp F.finite_toSet.isBounded.image_snd.bddAbove
       use N₁ ⊔ N₂ + 1; intro ⟨ n, m ⟩ hnm; simp_all; grind
-    choose N hN using this; calc
+    obtain ⟨N, hN⟩ := this; calc
       _ ≤ ∑ p ∈ .range N ×ˢ .range N, x p.1 p.2 := Finset.sum_le_sum_of_subset hN
       _ = ∑ n ∈ .range N, ∑ m ∈ .range N, x n m := Finset.sum_product' _ _ _
       _ ≤ ∑' n, ∑ m ∈ .range N, x n m := ENNReal.sum_le_tsum _

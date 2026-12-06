@@ -412,7 +412,7 @@ theorem SetTheory.Set.mem_Fin (n:ℕ) (x:Object) : x ∈ Fin n ↔ ∃ m, m < n 
 abbrev SetTheory.Set.Fin_mk (n m:ℕ) (h: m < n): Fin n := ⟨ m, by rw [mem_Fin]; use m ⟩
 
 theorem SetTheory.Set.mem_Fin' {n:ℕ} (x:Fin n) : ∃ m, ∃ h : m < n, x = Fin_mk n m h := by
-  choose m hm this using (mem_Fin _ _).mp x.property; use m, hm
+  obtain ⟨m, hm, this⟩ := (mem_Fin _ _).mp x.property; use m, hm
   simp [Fin_mk, ←Subtype.val_inj, this]
 
 @[coe]
@@ -486,10 +486,10 @@ theorem SetTheory.Set.finite_choice {n:ℕ} {X: Fin n → Set} (h: ∀ i, X i �
     apply nonempty_of_inhabited (x := tuple empty); rw [mem_iProd]; use empty
   set X' : Fin n → Set := fun i ↦ X (Fin_embed n (n+1) (by linarith) i)
   have hX' (i: Fin n) : X' i ≠ ∅ := h _
-  choose x'_obj hx' using nonempty_def (hn hX')
+  obtain ⟨x'_obj, hx'⟩ := nonempty_def (hn hX')
   rw [mem_iProd] at hx'; obtain ⟨ x', rfl ⟩ := hx'
   set last : Fin (n+1) := Fin_mk (n+1) n (by linarith)
-  choose a ha using nonempty_def (h last)
+  obtain ⟨a, ha⟩ := nonempty_def (h last)
   have x : ∀ i, X i := fun i =>
     if h : i = n then
       have : i = last := by ext; simpa [←Fin.coe_toNat, last]

@@ -969,7 +969,7 @@ theorem Sequence.lt_limsup_bounds {a:Sequence} {x:EReal} (h: x < a.limsup) {N:�
     ∃ n ≥ N, a n > x := by
   -- This proof is written to follow the structure of the original text.
   have hx : x < a.upperseq N := by apply lt_of_lt_of_le h (sInf_le _); simp; use N
-  choose n hn hxn _ using exists_between_lt_sup hx
+  obtain ⟨n, hn, hxn, _⟩ := exists_between_lt_sup hx
   grind
 
 /-- Proposition 6.4.12(b') -/
@@ -1333,7 +1333,7 @@ theorem Sequence.tendsTo_zero_iff (a:Sequence) :
 -/
 theorem Sequence.finite_limsup_liminf_of_bounded {a:Sequence} (hbound: a.IsBounded) :
     (∃ L_plus:ℝ, a.limsup = L_plus) ∧ (∃ L_minus:ℝ, a.liminf = L_minus) := by
-  choose M hMpos hbound using hbound
+  obtain ⟨M, hMpos, hbound⟩ := hbound
   have hlimsup_bound : a.limsup ≤ M := by
     apply a.limsup_le_sup.trans (sup_le_upper _)
     intro n hN; simp
@@ -1342,7 +1342,7 @@ theorem Sequence.finite_limsup_liminf_of_bounded {a:Sequence} (hbound: a.IsBound
     apply (inf_ge_lower _).trans a.inf_le_liminf
     intro n hN; simp [←coe_neg]; rw [neg_le]
     exact (neg_le_abs _).trans (hbound n)
-  split_ands
+  constructor
   . use a.limsup.toReal
     symm; apply coe_toReal
     . contrapose! hlimsup_bound; simp [hlimsup_bound]
@@ -1364,7 +1364,7 @@ theorem Sequence.Cauchy_iff_convergent (a:Sequence) :
   have hlow : 0 ≤ L_plus - L_minus := by
     have := a.liminf_le_limsup; simp [hL_minus, hL_plus] at this; grind
   have hup (ε:ℝ) (hε: ε>0) : L_plus - L_minus ≤ 2*ε := by
-    specialize h ε hε; choose N hN hsteady using h
+    specialize h ε hε; obtain ⟨N, hN, hsteady⟩ := h
     have hN0 : N ≥ (a.from N).m := by grind
     have hN1 : (a.from N).seq N = a.seq N := by grind
     have h1 : (a N - ε:ℝ) ≤ (a.from N).inf := by

@@ -30,7 +30,7 @@ theorem cts_of_integ {a b:ℝ} {f:ℝ → ℝ} (hf: IntegrableOn f (Icc a b)) :
   ContinuousOn (fun x => integ f (Icc a x)) (.Icc a b) := by
   -- This proof is written to follow the structure of the original text.
   set F : ℝ → ℝ := fun x => integ f (Icc a x)
-  choose M hM using hf.1
+  obtain ⟨M, hM⟩ := hf.1
   have {x y:ℝ} (hxy: x < y) (hx: x ∈ Set.Icc a b) (hy: y ∈ Set.Icc a b) : |F y - F x| ≤ M * (y - x) := by
     simp at hx hy
     have := ((hf.join (join_Icc_Ioc hy.1 hy.2)).1.join (join_Icc_Ioc hx.1 (le_of_lt hxy))).2
@@ -81,7 +81,7 @@ theorem deriv_of_integ {a b:ℝ} (hab: a < b) {f:ℝ → ℝ} (hf: IntegrableOn 
     have h1 := this.1.mono (g := fun _ ↦ f x₀ + ε) (IntegrableOn.const _ _).1 ?_
     have h2 := (IntegrableOn.const _ _).1.mono (f := fun _ ↦ f x₀ - ε) this.1 ?_
     . simp [IntegrableOn.const, le_of_lt hx₀y] at h1 h2
-      split_ands
+      constructor
       . convert h1 using 1; ring
       . simp [←sub_nonneg] at *; convert h2 using 1; ring
     all_goals intro z hz; simp [abs_lt] at *; specialize hconv z ?_ ?_ ?_ ?_ <;> linarith
@@ -93,7 +93,7 @@ theorem deriv_of_integ {a b:ℝ} (hab: a < b) {f:ℝ → ℝ} (hf: IntegrableOn 
     have h2 := (IntegrableOn.const _ _).1.mono (f := fun _ ↦ f x₀ - ε) this.1 ?_
     . simp only [IntegrableOn.const, length, BoundedInterval.a, BoundedInterval.b,
         max_eq_left (sub_nonneg.mpr hx₀y.le)] at h1 h2
-      split_ands <;> linarith
+      constructor <;> linarith
     all_goals intro z hz; simp [abs_lt] at *; specialize hconv z ?_ ?_ ?_ ?_ <;> linarith
 
 /-- Example 11.9.2 -/
@@ -236,7 +236,7 @@ theorem integ_eq_antideriv_sub {a b:ℝ} (h:a ≤ b) {f F: ℝ → ℝ}
           intro J hJ; by_cases hJ_empty : (J:Set ℝ) = ∅
           . simp [α_length_of_empty _ hJ_empty, length_of_empty hJ_empty]
           obtain hJab | hJab := le_or_gt J.b J.a
-          . push Not at hJ_empty; choose x hx using hJ_empty
+          . push Not at hJ_empty; obtain ⟨x, hx⟩ := hJ_empty
             cases J with
             | Ioo _ _ => simp at hx; linarith
             | Ioc _ _ => simp at hx; linarith
@@ -261,7 +261,7 @@ theorem integ_eq_antideriv_sub {a b:ℝ} (h:a ≤ b) {f F: ℝ → ℝ}
           apply _root_.trans hJ at hJ''
           rw [α_length_of_cts _ (le_of_lt hJab) _ hJ'' hF'_cts] <;> try linarith
           have := HasDerivWithinAt.mean_value hJab (hF'_cts.mono ?_) ?_
-          . choose e he hmean using this
+          . obtain ⟨e, he, hmean⟩ := this
             have : HasDerivWithinAt F' (f e) (.Ioo c d) e := by
               apply _root_.trans (Ioo_subset J) at hJ
               simp [subset_iff] at hJ
@@ -277,7 +277,7 @@ theorem integ_eq_antideriv_sub {a b:ℝ} (h:a ≤ b) {f F: ℝ → ℝ}
                 _ ≤ _ := by
                   gcongr; apply le_csSup
                   . rw [bddAbove_def]
-                    choose M hM using hf.1; use M
+                    obtain ⟨M, hM⟩ := hf.1; use M
                     simp [abs_le', -Set.mem_Icc] at hM ⊢
                     intro x hx; rw [subset_iff] at hJ; specialize hM x (hJ hx); linarith
                   simp; use e; simp; exact ((subset_iff _ _).mp (Ioo_subset J)) he
@@ -306,7 +306,7 @@ theorem integ_eq_antideriv_sub {a b:ℝ} (h:a ≤ b) {f F: ℝ → ℝ}
           intro J hJ; by_cases hJ_empty : (J:Set ℝ) = ∅
           . simp [α_length_of_empty _ hJ_empty, length_of_empty hJ_empty]
           obtain hJab | hJab := le_or_gt J.b J.a
-          . push Not at hJ_empty; choose x hx using hJ_empty
+          . push Not at hJ_empty; obtain ⟨x, hx⟩ := hJ_empty
             cases J with
             | Ioo _ _ => simp at hx; linarith
             | Ioc _ _ => simp at hx; linarith
@@ -331,7 +331,7 @@ theorem integ_eq_antideriv_sub {a b:ℝ} (h:a ≤ b) {f F: ℝ → ℝ}
           apply _root_.trans hJ at hJ''
           rw [α_length_of_cts _ (le_of_lt hJab) _ hJ'' hF'_cts] <;> try linarith
           have := HasDerivWithinAt.mean_value hJab (hF'_cts.mono ?_) ?_
-          . choose e he hmean using this
+          . obtain ⟨e, he, hmean⟩ := this
             have : HasDerivWithinAt F' (f e) (.Ioo c d) e := by
               apply _root_.trans (Ioo_subset J) at hJ
               simp [subset_iff] at hJ
@@ -342,7 +342,7 @@ theorem integ_eq_antideriv_sub {a b:ℝ} (h:a ≤ b) {f F: ℝ → ℝ}
                 _ ≤ f e * |J|ₗ := by
                   gcongr; apply csInf_le
                   . rw [bddBelow_def]
-                    choose M hM using hf.1; use -M
+                    obtain ⟨M, hM⟩ := hf.1; use -M
                     simp [abs_le', -Set.mem_Icc] at hM ⊢
                     intro x hx; rw [subset_iff] at hJ; specialize hM x (hJ hx); linarith
                   simp; use e; simp; exact ((subset_iff _ _).mp (Ioo_subset J)) he

@@ -301,11 +301,11 @@ lemma Sequence.IsCauchy.coe (a:ℕ → ℚ) :
     (a:Sequence).IsCauchy ↔ ∀ ε > (0:ℚ), ∃ N, ∀ j ≥ N, ∀ k ≥ N,
     Section_4_3.dist (a j) (a k) ≤ ε := by
   constructor <;> intro h ε hε
-  · choose N hN h' using h ε hε
+  · obtain ⟨N, hN, h'⟩ := h ε hε
     lift N to ℕ using hN; use N
     intro j _ k _; simp [Rat.steady_def] at h'; specialize h' j _ k _ <;> try omega
     simp_all; exact h'
-  choose N h' using h ε hε
+  obtain ⟨N, h'⟩ := h ε hε
   refine ⟨ max N 0, by simp, ?_ ⟩
   intro n hn m hm; simp at hn hm
   have npos : 0 ≤ n := ?_
@@ -319,7 +319,7 @@ lemma Sequence.IsCauchy.coe (a:ℕ → ℚ) :
 lemma Sequence.IsCauchy.mk {n₀:ℤ} (a: {n // n ≥ n₀} → ℚ) :
     (mk' n₀ a).IsCauchy ↔ ∀ ε > (0:ℚ), ∃ N ≥ n₀, ∀ j ≥ N, ∀ k ≥ N,
     Section_4_3.dist (mk' n₀ a j) (mk' n₀ a k) ≤ ε := by
-  constructor <;> intro h ε hε <;> choose N hN h' using h ε hε
+  constructor <;> intro h ε hε <;> obtain ⟨N, hN, h'⟩ := h ε hε
   · refine ⟨ N, hN, ?_ ⟩; dsimp at hN; intro j _ k _
     simp only [Rat.Steady, show max n₀ N = N by omega] at h'
     specialize h' j _ k _ <;> try omega
@@ -488,7 +488,7 @@ example : ((fun n:ℕ ↦ (-1:ℚ)^n):Sequence).IsBounded := by
 example : ¬((fun n:ℕ ↦ (-1:ℚ)^n):Sequence).IsCauchy := by
   rw [Sequence.IsCauchy.coe]
   by_contra h; specialize h (1/2 : ℚ) (by norm_num)
-  choose N h using h; specialize h N _ (N+1) _ <;> try omega
+  obtain ⟨N, h⟩ := h; specialize h N _ (N+1) _ <;> try omega
   by_cases h': Even N
   · simp [h'.neg_one_pow, (h'.add_one).neg_one_pow, Section_4_3.dist] at h
     norm_num at h
@@ -503,7 +503,7 @@ lemma IsBounded.finite {n:ℕ} (a: Fin n → ℚ) : ∃ M ≥ 0,  BoundedBy a M 
   induction' n with n hn
   . use 0; simp
   set a' : Fin n → ℚ := fun m ↦ a m.castSucc
-  choose M hpos hM using hn a'
+  obtain ⟨M, hpos, hM⟩ := hn a'
   have h1 : BoundedBy a' (M + |a (Fin.ofNat _ n)|) := fun m ↦ (hM m).trans (by simp)
   have h2 : |a (Fin.ofNat _ n)| ≤ M + |a (Fin.ofNat _ n)| := by simp [hpos]
   refine ⟨ M + |a (Fin.ofNat _ n)|, by positivity, ?_ ⟩

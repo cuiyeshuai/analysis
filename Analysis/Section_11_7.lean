@@ -37,7 +37,7 @@ theorem not_integrable : BddOn f_9_3_21 (Icc 0 1) ∧ ¬ IntegrableOn f_9_3_21 (
       grind
     apply le_csSup_of_le _ _ (show (1:ℝ) ≤ 1 by norm_num)
     . rw [bddAbove_def]; use 1; grind
-    simp at hJ0'; choose z hz hz' using Dense.exists_between (Rat.denseRange_cast (𝕜 := ℝ)) hJ0'
+    simp at hJ0'; obtain ⟨z, hz, hz'⟩ := Dense.exists_between (Rat.denseRange_cast (𝕜 := ℝ)) hJ0'
     simp at *; obtain ⟨ q, rfl ⟩ := hz
     have hq_mem : (q:ℝ) ∈ (J:Set ℝ) := (subset_iff _ _).mp (Ioo_subset J) (by simp [hz'])
     exact ⟨q, hq_mem⟩
@@ -58,7 +58,7 @@ theorem not_integrable : BddOn f_9_3_21 (Icc 0 1) ∧ ¬ IntegrableOn f_9_3_21 (
     . apply csInf_le_of_le _ _ (show (0:ℝ) ≤ 0 by norm_num)
       . rw [bddBelow_def]; use 0; grind
       simp at hJ0'
-      choose z hz hz' using Dense.exists_between dense_irrational hJ0'
+      obtain ⟨z, hz, hz'⟩ := Dense.exists_between dense_irrational hJ0'
       simp at *
       refine ⟨ z, (subset_iff _ _).mp (Ioo_subset J) (by simp [hz']), ?_ ⟩
       intro q; contrapose! hz; simp [←hz]

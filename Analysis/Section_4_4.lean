@@ -132,7 +132,7 @@ theorem Nat.not_even_and_odd (n:ℕ) : ¬ (Even n ∧ Odd n) := by
 /-- Proposition 4.4.4 / Exercise 4.4.3  -/
 theorem Rat.not_exist_sqrt_two : ¬ ∃ x:ℚ, x^2 = 2 := by
   -- This proof is written to follow the structure of the original text.
-  by_contra h; choose x hx using h
+  by_contra h; obtain ⟨x, hx⟩ := h
   have hnon : x ≠ 0 := by aesop
   wlog hpos : x > 0
   . apply this _ _ _ (show -x>0 by simp; order) <;> grind
@@ -150,7 +150,7 @@ theorem Rat.not_exist_sqrt_two : ¬ ∃ x:ℚ, x^2 = 2 := by
     obtain hp | hp := p.even_or_odd''
     . rw [even_iff_exists_two_mul] at hp
       obtain ⟨ k, rfl ⟩ := hp
-      choose q hpos hq using hPp.2
+      obtain ⟨q, hpos, hq⟩ := hPp.2
       have : q^2 = 2 * k^2 := by linarith
       use q; constructor
       . -- [Exercise solution]
@@ -165,7 +165,7 @@ theorem Rat.not_exist_sqrt_two : ¬ ∃ x:ℚ, x^2 = 2 := by
       use 2 * k^2 + 2 * k
       ring
     have h2 : Even (p^2) := by
-      choose q hpos hq using hPp.2
+      obtain ⟨q, hpos, hq⟩ := hPp.2
       rw [even_iff_exists_two_mul]
       use q^2
     observe : ¬(Even (p ^ 2) ∧ Odd (p ^ 2))
@@ -174,7 +174,7 @@ theorem Rat.not_exist_sqrt_two : ¬ ∃ x:ℚ, x^2 = 2 := by
   set f : ℕ → ℕ := fun p ↦ if hPp: P p then (hiter p hPp).choose else 0
   have hf (p:ℕ) (hPp: P p) : (f p < p) ∧ P (f p) := by
     simp [f, hPp]; exact (hiter p hPp).choose_spec
-  choose p hP using hP
+  obtain ⟨p, hP⟩ := hP
   set a : ℕ → ℕ := Nat.rec p (fun n p ↦ f p)
   have ha (n:ℕ) : P (a n) := by
     induction n with
@@ -196,7 +196,7 @@ theorem Rat.exist_approx_sqrt_two {ε:ℚ} (hε:ε>0) : ∃ x ≥ (0:ℚ), x^2 <
     apply lt_of_le_of_ne (h (n*ε) (by positivity) hn)
     have := not_exist_sqrt_two
     aesop
-  choose n hn using Nat.exists_gt (2/ε)
+  obtain ⟨n, hn⟩ := Nat.exists_gt (2/ε)
   rw [gt_iff_lt, div_lt_iff₀', mul_comm, ←sq_lt_sq₀] at hn <;> try positivity
   grind
 

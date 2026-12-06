@@ -139,8 +139,8 @@ noncomputable instance RealDecimal.instCoeReal : Coe RealDecimal ℝ where
 
 theorem RealDecimal.surj (x:ℝ) : ∃ d:RealDecimal, x = d := by
   obtain h | h := le_or_gt 0 x
-  . choose d hd using NNRealDecimal.surj (x.toNNReal); use pos d; simp [←hd, h]
-  . choose d hd using NNRealDecimal.surj ((-x).toNNReal); use neg d; simp [←hd, show 0 ≤ -x by linarith]
+  . obtain ⟨d, hd⟩ := NNRealDecimal.surj (x.toNNReal); use pos d; simp [←hd, h]
+  . obtain ⟨d, hd⟩ := NNRealDecimal.surj ((-x).toNNReal); use neg d; simp [←hd, show 0 ≤ -x by linarith]
 
 private theorem NNRealDecimal.fracPart_tsum_le_one (d : NNRealDecimal) :
     ∑' i : ℕ, (d.fracPart i : NNReal) * (10 : NNReal) ^ (-i - 1 : ℝ) ≤ 1 := by

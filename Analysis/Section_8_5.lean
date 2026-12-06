@@ -299,7 +299,7 @@ theorem WellFoundedLT.subset {X:Type} [PartialOrder X] {A B: Set X} (hA: IsTotal
   set hBlin : LinearOrder B := LinearOrder.mk (hA.subset hAB)
   rw [iff' hA] at hwell; rw [iff' (hA.subset hAB)]; intro C hC
   have ⟨ ⟨ ⟨ x, hx ⟩, hx' ⟩, hmin ⟩ := hwell ((B.embeddingOfSubset _ hAB) '' C) (by aesop)
-  simp at hx'; choose y hy hyC this using hx'; use ⟨ _, hyC ⟩
+  simp at hx'; obtain ⟨y, hy, hyC, this⟩ := hx'; use ⟨ _, hyC ⟩
   have hyx : y = x := congrArg Subtype.val this
   subst hyx
   intro ⟨ ⟨ a, ha_B ⟩, ha_C ⟩ h
@@ -377,7 +377,7 @@ theorem IsMin.iff_lowerbound' {X:Type} [PartialOrder X] {Y: Set X} (hY: IsTotal 
   . intro ⟨ ⟨ x₀, hx₀ ⟩, hmin ⟩
     have : ∃ (hx₀ : x₀ ∈ Y), IsMin (⟨ _, hx₀ ⟩:Y) := by use hx₀
     rw [iff_lowerbound hY x₀] at this; use x₀
-  intro ⟨ x₀, hx₀, hmin ⟩; choose hx₀ _ using (iff_lowerbound hY x₀).mpr ⟨ hx₀, hmin ⟩; use ⟨ _, hx₀ ⟩
+  intro ⟨ x₀, hx₀, hmin ⟩; obtain ⟨hx₀, _⟩ := (iff_lowerbound hY x₀).mpr ⟨ hx₀, hmin ⟩; use ⟨ _, hx₀ ⟩
 
 /-- Exercise 8.5.11 -/
 example {X:Type} [PartialOrder X] {Y Y':Set X} (hY: IsTotal Y) (hY': IsTotal Y') (hY_well: WellFoundedLT Y) (hY'_well: WellFoundedLT Y') (hYY': IsTotal (Y ∪ Y': Set X)) : WellFoundedLT (Y ∪ Y': Set X) := by
@@ -473,8 +473,8 @@ theorem WellFoundedLT.partialOrder {X:Type} [PartialOrder X] (x₀ : X) : ∃ Y 
   -- in `Ω₀` if `x ∈ Y.val \ {x₀}`, is not named explicitly in the text, but we give it a name `F` for
   -- the formalization.
   have hF {Y:Set X} (hY: Y ∈ Ω₀) {x:X} (hxy : x ∈ Y \ {x₀}) : {y ∈ Y | y < x} ∈ Ω₀ := by
-    simp [Ω₀, IsTotal] at hY ⊢; choose _ hmin using hY.2.2; simp_all
-    split_ands
+    simp [Ω₀, IsTotal] at hY ⊢; obtain ⟨_, hmin⟩ := hY.2.2; simp_all
+    constructor
     . convert WellFoundedLT.subset (hwell := hY.2) (B := {y ∈ Y | y < x}) _ _
       . intro ⟨ _, _ ⟩ ⟨ _, _ ⟩; simp; solve_by_elim [hY.1]
       intro _; simp; tauto
@@ -600,7 +600,7 @@ theorem WellFoundedLT.partialOrder {X:Type} [PartialOrder X] (x₀ : X) : ∃ Y 
   have : IsTotal Ω := by
     unfold IsTotal; by_contra!; obtain ⟨ ⟨ ⟨ Y, hY1 ⟩, hY2 ⟩, ⟨ ⟨ Y', hY'1⟩, hY'2 ⟩, h1, h2 ⟩ := this
     simp_all [Set.not_subset]
-    choose x₁ hx₁ hx₁' using h1; choose x₂ hx₂ hx₂' using h2
+    obtain ⟨x₁, hx₁, hx₁'⟩ := h1; obtain ⟨x₂, hx₂, hx₂'⟩ := h2
     observe h1 : IsStrictUpperBound Y x₂
     observe h2 : IsStrictUpperBound Y' x₁
     simp [IsStrictUpperBound.iff] at h1 h2
@@ -623,8 +623,8 @@ theorem WellFoundedLT.partialOrder {X:Type} [PartialOrder X] (x₀ : X) : ∃ Y 
     rw [iff' htotal]; intro A ⟨ ⟨a, ha⟩, haA ⟩
     simp [Y_infty] at ha; obtain ⟨ Y, ⟨hYΩ₀, hYΩ⟩, haY ⟩ := ha
     simp [Ω₀, iff' hYΩ₀.1] at hYΩ₀
-    choose b hb hbY hbmin using hYΩ₀.2.1 {x:Y | ∃ x':A, (x:X) = x'} (by use ⟨ _, haY ⟩; simp [ha, haA])
-    simp at hbY; choose hbY_infty hbA using hbY
+    obtain ⟨b, hb, hbY, hbmin⟩ := hYΩ₀.2.1 {x:Y | ∃ x':A, (x:X) = x'} (by use ⟨ _, haY ⟩; simp [ha, haA])
+    simp at hbY; obtain ⟨hbY_infty, hbA⟩ := hbY
     rw [IsMin.iff_lowerbound' (IsTotal.subtype htotal)]
     use ⟨ _, hbY_infty ⟩, hbA; intro ⟨ x, hx ⟩ hxA
     simp [Y_infty] at hx ⊢; obtain ⟨ Y', ⟨ hY'Ω₀, hY'Ω ⟩, hxY' ⟩ := hx

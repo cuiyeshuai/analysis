@@ -1121,7 +1121,7 @@ namespace PikhurkoN5
 
 theorem main : Pikhurko_n5_statement := by
   use V, G
-  split_ands
+  constructor
   . exact edge_count_44
   intro color
   have := red_triangle_of_no_blue_star color

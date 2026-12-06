@@ -181,7 +181,7 @@ theorem SetTheory.Set.pos_card_nonempty {n:ℕ} (h: n ≥ 1) {X:Set} (hX: X.has_
   have hnon : Fin n ≠ ∅ := by
     apply nonempty_of_inhabited (x := 0); rw [mem_Fin]; use 0, (by omega); rfl
   rw [has_card_iff] at hX
-  choose f hf using hX
+  obtain ⟨f, hf⟩ := hX
   -- [Exercise solution]
   obtain ⟨y, hy⟩ := nonempty_def hnon
   obtain ⟨⟨x, hx⟩, _⟩ := hf.2 ⟨y, hy⟩
@@ -213,11 +213,11 @@ theorem SetTheory.Set.card_erase {n:ℕ} (h: n ≥ 1) {X:Set} (hX: X.has_card n)
     (X \ {x.val}).has_card (n-1) := by
   -- This proof has been rewritten from the original text to try to make it friendlier to
   -- formalize in Lean.
-  rw [has_card_iff] at hX; choose f hf using hX
+  rw [has_card_iff] at hX; obtain ⟨f, hf⟩ := hX
   set X' : Set := X \ {x.val}
   set ι : X' → X := fun ⟨y, hy⟩ ↦ ⟨ y, by aesop ⟩
   observe hι : ∀ x:X', (ι x:Object) = x
-  choose m₀ hm₀ hm₀f using (mem_Fin _ _).mp (f x).property
+  obtain ⟨m₀, hm₀, hm₀f⟩ := (mem_Fin _ _).mp (f x).property
   set g : X' → Fin (n-1) := fun x' ↦
     let := Fin.toNat_lt (f (ι x'))
     let : (f (ι x'):ℕ) ≠ m₀ := by
@@ -301,7 +301,7 @@ theorem SetTheory.Set.card_uniq {X:Set} {n m:ℕ} (h1: X.has_card n) (h2: X.has_
     apply pos_card_nonempty _ h2; omega
   intro X m h1 h2
   have : X ≠ ∅ := pos_card_nonempty (by omega) h1
-  choose x hx using nonempty_def this
+  obtain ⟨x, hx⟩ := nonempty_def this
   have : m ≠ 0 := by contrapose! this; simpa [has_card_zero, this] using h2
   specialize hn (card_erase ?_ h1 ⟨ _, hx ⟩) (card_erase ?_ h2 ⟨ _, hx ⟩) <;> omega
 
@@ -369,9 +369,9 @@ theorem SetTheory.Set.bounded_on_finite {n:ℕ} (f: Fin n → nat) : ∃ M, ∀ 
 /-- Theorem 3.6.12 -/
 theorem SetTheory.Set.nat_infinite : infinite nat := by
   -- This proof is written to follow the structure of the original text.
-  by_contra this; choose n hn using this
+  by_contra this; obtain ⟨n, hn⟩ := this
   simp [has_card] at hn; symm at hn; simp [HasEquiv.Equiv] at hn
-  choose f hf using hn; choose M hM using bounded_on_finite f
+  obtain ⟨f, hf⟩ := hn; obtain ⟨M, hM⟩ := bounded_on_finite f
   replace hf := hf.surjective ↑(M+1); contrapose! hf
   peel hM with hi; contrapose! hi
   apply_fun nat_equiv.symm at hi; simp_all
@@ -400,18 +400,18 @@ theorem SetTheory.Set.Fin_card (n:ℕ): (Fin n).card = n := has_card_to_card (ca
 theorem SetTheory.Set.Fin_finite (n:ℕ): (Fin n).finite := ⟨n, card_fin_eq n⟩
 
 theorem SetTheory.Set.EquivCard_to_has_card_eq {X Y:Set} {n: ℕ} (h: X ≈ Y): X.has_card n ↔ Y.has_card n := by
-  choose f hf using h; let e := Equiv.ofBijective f hf
-  constructor <;> (intro h'; rw [has_card_iff] at *; choose g hg using h')
+  obtain ⟨f, hf⟩ := h; let e := Equiv.ofBijective f hf
+  constructor <;> (intro h'; rw [has_card_iff] at *; obtain ⟨g, hg⟩ := h')
   . use e.symm.trans (.ofBijective _ hg); apply Equiv.bijective
   . use e.trans (.ofBijective _ hg); apply Equiv.bijective
 
 theorem SetTheory.Set.EquivCard_to_card_eq {X Y:Set} (h: X ≈ Y): X.card = Y.card := by
   by_cases hX: X.finite <;> by_cases hY: Y.finite <;> try rw [finite] at hX hY
-  . choose nX hXn using hX; choose nY hYn using hY
+  . obtain ⟨nX, hXn⟩ := hX; obtain ⟨nY, hYn⟩ := hY
     simp [has_card_to_card hXn, has_card_to_card hYn, EquivCard_to_has_card_eq h] at *
     solve_by_elim [card_uniq]
-  . choose nX hXn using hX; rw [EquivCard_to_has_card_eq h] at hXn; tauto
-  . choose nY hYn using hY; rw [←EquivCard_to_has_card_eq h] at hYn; tauto
+  . obtain ⟨nX, hXn⟩ := hX; rw [EquivCard_to_has_card_eq h] at hXn; tauto
+  . obtain ⟨nY, hYn⟩ := hY; rw [←EquivCard_to_has_card_eq h] at hYn; tauto
   simp [card, hX, hY]
 
 /-- Exercise 3.6.2 -/

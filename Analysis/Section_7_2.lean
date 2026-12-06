@@ -431,7 +431,7 @@ theorem Series.converges_of_alternating {m:ℤ} {a: { n // n ≥ m} → ℝ} (ha
     constructor <;> linarith
   have : CauchySeq S := by
     rw [Metric.cauchySeq_iff']
-    intro ε hε; choose N hN using why5 (half_pos hε); use N
+    intro ε hε; obtain ⟨N, hN⟩ := why5 (half_pos hε); use N
     intro n hn; rw [Real.dist_eq]; linarith [hN n hn N (by simp)]
   exact cauchySeq_tendsto_of_complete this
 

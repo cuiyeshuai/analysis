@@ -36,8 +36,8 @@ theorem integ_of_uniform_cts {I: BoundedInterval} {f:ℝ → ℝ} (hf: UniformCo
   have hsing' : 0 < b-a := by linarith
   have (ε:ℝ) (hε: ε > 0) : upper_integral f I - lower_integral f I ≤ ε * (b-a) := by
     rw [UniformContinuousOn.iff] at hf
-    choose δ hδ hf using hf ε hε; simp [Real.Close, Real.dist_eq] at hf
-    choose N hN using exists_nat_gt ((b-a)/δ)
+    obtain ⟨δ, hδ, hf⟩ := hf ε hε; simp [Real.Close, Real.dist_eq] at hf
+    obtain ⟨N, hN⟩ := exists_nat_gt ((b-a)/δ)
     have hNpos : 0 < N := by
       have : 0 < (b-a)/δ := by positivity
       rify; order
@@ -125,7 +125,7 @@ theorem integ_of_uniform_cts {I: BoundedInterval} {f:ℝ → ℝ} (hf: UniformCo
               · exact hL_len
               · rw [hQlen K hKQ, hR_len]
       exact h_part N hNpos I (by linarith)
-    choose P hcard hlength using this
+    obtain ⟨P, hcard, hlength⟩ := this
     calc
       _ ≤ ∑ J ∈ P.intervals, (sSup (f '' J) - sInf (f '' J)) * |J|ₗ := by
         have h1 := upper_integ_le_upper_sum hfbound P
@@ -257,7 +257,7 @@ theorem integ_of_bdd_cts {I: BoundedInterval} {f:ℝ → ℝ} (hbound: BddOn f I
     have hf' : IntegrableOn f I' := by
       apply integ_of_cts $ ContinuousOn.mono hf $ subset_trans _ $ (subset_iff _ _).mp $ Ioo_subset I
       intro _; simp; grind
-    choose h hhmin hhconst hhint using lt_of_gt_upper_integral hf'.1 (show upper_integral f I' < integ f I' + ε by linarith [hf'.2])
+    obtain ⟨h, hhmin, hhconst, hhint⟩ := lt_of_gt_upper_integral hf'.1 (show upper_integral f I' < integ f I' + ε by linarith [hf'.2])
     classical
     set h' : ℝ → ℝ := fun x ↦ if x ∈ I' then h x else M
     have h'const_left (x:ℝ) (hx: x ∈ Ileft) : h' x = M := by
@@ -268,9 +268,10 @@ theorem integ_of_bdd_cts {I: BoundedInterval} {f:ℝ → ℝ} (hbound: BddOn f I
       replace hjoin1 := congrArg (x ∈ ·) hjoin1.2.1
       simp_all [h',mem_iff]
     have h'const : PiecewiseConstantOn h' I := by
-      rw [of_join hjoin2, of_join hjoin1]; split_ands
-      . apply_rules [piecewiseConstantOn, of_const]
-      . apply hhconst.congr'; grind [mem_iff]
+      rw [of_join hjoin2, of_join hjoin1]; constructor
+      . constructor
+        . apply_rules [piecewiseConstantOn, of_const]
+        . apply hhconst.congr'; grind [mem_iff]
       apply_rules [piecewiseConstantOn, of_const]
     have h'maj : MajorizesOn h' f I := by
       intro x _; by_cases hxI': x ∈ I' <;> simp [h', hxI']; solve_by_elim; grind [abs_le']
@@ -283,7 +284,7 @@ theorem integ_of_bdd_cts {I: BoundedInterval} {f:ℝ → ℝ} (hbound: BddOn f I
       rw [PiecewiseConstantOn.integ_congr h'const_right, integ_const, Irightlen]
     have h'integ5 : PiecewiseConstantOn.integ h' I' = PiecewiseConstantOn.integ h I' := by
       apply PiecewiseConstantOn.integ_congr; grind [mem_iff]
-    choose g hgmin hgconst hgint using gt_of_lt_lower_integral hf'.1 (show integ f I' - ε < lower_integral f I' by linarith [hf'.2])
+    obtain ⟨g, hgmin, hgconst, hgint⟩ := gt_of_lt_lower_integral hf'.1 (show integ f I' - ε < lower_integral f I' by linarith [hf'.2])
     set g' : ℝ → ℝ := fun x ↦ if x ∈ I' then g x else -M
     have g'const_left (x:ℝ) (hx: x ∈ Ileft) : g' x = -M := by
       replace hjoin1 := Set.eq_empty_iff_forall_notMem.mp hjoin1.1 x
@@ -293,9 +294,10 @@ theorem integ_of_bdd_cts {I: BoundedInterval} {f:ℝ → ℝ} (hbound: BddOn f I
       replace hjoin1 := congrArg (x ∈ ·) hjoin1.2.1
       simp_all [g', mem_iff]
     have g'const : PiecewiseConstantOn g' I := by
-      rw [of_join hjoin2, of_join hjoin1]; split_ands
-      . apply_rules [piecewiseConstantOn, of_const]
-      . apply hgconst.congr'; grind [mem_iff]
+      rw [of_join hjoin2, of_join hjoin1]; constructor
+      . constructor
+        . apply_rules [piecewiseConstantOn, of_const]
+        . apply hgconst.congr'; grind [mem_iff]
       apply_rules [piecewiseConstantOn, of_const]
     have g'maj : MinorizesOn g' f I := by
       intro x _; by_cases hxI': x ∈ I' <;> simp [g', hxI']; solve_by_elim; grind [abs_le']

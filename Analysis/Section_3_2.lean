@@ -40,7 +40,7 @@ theorem Russells_paradox : ¬ axiom_of_universal_specification := by
   -- This proof is written to follow the structure of the original text.
   intro h
   set P : Object → Prop := fun x ↦ ∃ X:Set, x = X ∧ x ∉ X
-  choose Ω hΩ using h P
+  obtain ⟨Ω, hΩ⟩ := h P
   by_cases h: (Ω:Object) ∈ Ω
   . have : P (Ω:Object) := (hΩ _).mp h
     obtain ⟨ Ω', ⟨ hΩ1, hΩ2⟩ ⟩ := this
@@ -54,7 +54,7 @@ theorem Russells_paradox : ¬ axiom_of_universal_specification := by
 /-- Axiom 3.9 (Regularity) -/
 theorem SetTheory.Set.axiom_of_regularity {A:Set} (h: A ≠ ∅) :
     ∃ x:A, ∀ S:Set, x.val = S → Disjoint S A := by
-  choose x h h' using regularity_axiom A (nonempty_def h)
+  obtain ⟨x, h, h'⟩ := regularity_axiom A (nonempty_def h)
   use ⟨x, h⟩
   intro S hS; specialize h' S hS
   rw [disjoint_iff, eq_empty_iff_forall_notMem]

@@ -533,8 +533,8 @@ theorem Real.LIM_of_nonneg {a: ℕ → ℚ} (ha: ∀ n, a n ≥ 0) (hcauchy: (a:
   -- This proof is written to follow the structure of the original text.
   by_contra! hlim
   set x := LIM a
-  rw [←isNeg_iff, isNeg_def] at hlim; choose b hb hb_cauchy hlim using hlim
-  rw [boundedAwayNeg_def] at hb; choose c cpos hb using hb
+  rw [←isNeg_iff, isNeg_def] at hlim; obtain ⟨b, hb, hb_cauchy, hlim⟩ := hlim
+  rw [boundedAwayNeg_def] at hb; obtain ⟨c, cpos, hb⟩ := hb
   have claim1 : ∀ n, ¬ (c/2).Close (a n) (b n) := by
     intro n; specialize ha n; specialize hb n
     simp [Section_4_3.close_iff]
@@ -590,15 +590,15 @@ theorem Real.LIM_mono_fail :
 theorem Real.exists_rat_le_and_nat_gt {x:Real} (hx: x.IsPos) :
     (∃ q:ℚ, q > 0 ∧ (q:Real) ≤ x) ∧ ∃ N:ℕ, x < (N:Real) := by
   -- This proof is written to follow the structure of the original text.
-  rw [isPos_def] at hx; choose a hbound hcauchy heq using hx
-  rw [boundedAwayPos_def] at hbound; choose q hq hbound using hbound
+  rw [isPos_def] at hx; obtain ⟨a, hbound, hcauchy, heq⟩ := hx
+  rw [boundedAwayPos_def] at hbound; obtain ⟨q, hq, hbound⟩ := hbound
   have := Sequence.isBounded_of_isCauchy hcauchy
-  rw [Sequence.isBounded_def] at this; choose r hr this using this
+  rw [Sequence.isBounded_def] at this; obtain ⟨r, hr, this⟩ := this
   simp [Sequence.boundedBy_def] at this
   refine ⟨ ⟨ q, hq, ?_ ⟩, ?_ ⟩
   . convert LIM_mono (Sequence.IsCauchy.const _) hcauchy hbound
     exact Real.ratCast_def q
-  choose N hN using exists_nat_gt r; use N
+  obtain ⟨N, hN⟩ := exists_nat_gt r; use N
   calc
     x ≤ r := by
       rw [Real.ratCast_def r]
@@ -613,7 +613,7 @@ theorem Real.le_mul {ε:Real} (hε: ε.IsPos) (x:Real) : ∃ M:ℕ, M > 0 ∧ M 
   -- This proof is written to follow the structure of the original text.
   obtain rfl | hx | hx := trichotomous x
   . use 1; simpa [isPos_iff] using hε
-  . choose N hN using (exists_rat_le_and_nat_gt (div_of_pos hx hε)).2
+  . obtain ⟨N, hN⟩ := (exists_rat_le_and_nat_gt (div_of_pos hx hε)).2
     set M := N+1; refine ⟨ M, by positivity, ?_ ⟩
     replace hN : x/ε < M := hN.trans (by simp [M])
     simp

@@ -161,8 +161,8 @@ theorem Sequence.IsCauchy.add {a b:ℕ → ℚ}  (ha: (a:Sequence).IsCauchy) (hb
   -- This proof is written to follow the structure of the original text.
   rw [coe] at *
   intro ε hε
-  choose N1 ha using ha _ (half_pos hε)
-  choose N2 hb using hb _ (half_pos hε)
+  obtain ⟨N1, ha⟩ := ha _ (half_pos hε)
+  obtain ⟨N2, hb⟩ := hb _ (half_pos hε)
   use max N1 N2
   intro j hj k hk
   have h1 := ha j ?_ k ?_ <;> try omega
@@ -178,7 +178,7 @@ theorem Sequence.add_equiv_left {a a':ℕ → ℚ} (b:ℕ → ℚ) (haa': Equiv 
   rw [equiv_def] at *
   peel 2 haa' with ε hε haa'
   rw [Rat.eventuallyClose_def] at *
-  choose N haa' using haa'; use N
+  obtain ⟨N, haa'⟩ := haa'; use N
   simp [Rat.closeSeq_def] at *
   peel 5 haa' with n hn hN _ _ haa'
   simp [hn, hN] at *
@@ -637,9 +637,9 @@ theorem Real.boundedAwayZero_of_nonzero {x:Real} (hx: x ≠ 0) :
   simp only [←LIM.zero, ne_eq] at hx
   rw [LIM_eq_LIM hb (by convert Sequence.IsCauchy.const 0), Sequence.equiv_iff] at hx
   simp at hx
-  choose ε hε hx using hx
-  choose N hb' using (Sequence.IsCauchy.coe _).mp hb _ (half_pos hε)
-  choose n₀ hn₀ hx using hx N
+  obtain ⟨ε, hε, hx⟩ := hx
+  obtain ⟨N, hb'⟩ := (Sequence.IsCauchy.coe _).mp hb _ (half_pos hε)
+  obtain ⟨n₀, hn₀, hx⟩ := hx N
   have how : ∀ j ≥ N, |b j| ≥ ε/2 := by
     -- [Exercise solution]
     intro j hj
@@ -684,7 +684,7 @@ theorem Real.lim_of_boundedAwayZero {a:ℕ → ℚ} (ha: BoundedAwayZero a)
   linarith
 
 theorem Real.nonzero_of_boundedAwayZero {a:ℕ → ℚ} (ha: BoundedAwayZero a) (n: ℕ) : a n ≠ 0 := by
-   choose c hc ha using ha; specialize ha n; contrapose! ha; simp [ha, hc]
+   obtain ⟨c, hc, ha⟩ := ha; specialize ha n; contrapose! ha; simp [ha, hc]
 
 /-- Lemma 5.3.15 -/
 theorem Real.inv_isCauchy_of_boundedAwayZero {a:ℕ → ℚ} (ha: BoundedAwayZero a)
@@ -692,10 +692,10 @@ theorem Real.inv_isCauchy_of_boundedAwayZero {a:ℕ → ℚ} (ha: BoundedAwayZer
     ((a⁻¹:ℕ → ℚ):Sequence).IsCauchy := by
   -- This proof is written to follow the structure of the original text.
   have ha' (n:ℕ) : a n ≠ 0 := nonzero_of_boundedAwayZero ha n
-  rw [bounded_away_zero_def] at ha; choose c hc ha using ha
+  rw [bounded_away_zero_def] at ha; obtain ⟨c, hc, ha⟩ := ha
   simp_rw [Sequence.IsCauchy.coe, Section_4_3.dist_eq] at ha_cauchy ⊢
   intro ε hε; specialize ha_cauchy (c^2 * ε) (by positivity)
-  choose N ha_cauchy using ha_cauchy; use N;
+  obtain ⟨N, ha_cauchy⟩ := ha_cauchy; use N;
   peel 4 ha_cauchy with n hn m hm ha_cauchy
   calc
     _ = |(a m - a n) / (a m * a n)| := by
@@ -850,7 +850,7 @@ theorem Real.IsBounded.equiv {a b:ℕ → ℚ} (ha: (a:Sequence).IsBounded) (hab
   This form is more convenient for the upcoming proof of Theorem 5.5.9.
 -/
 theorem Sequence.IsCauchy.harmonic' : ((fun n ↦ 1/((n:ℚ)+1): ℕ → ℚ):Sequence).IsCauchy := by
-  rw [coe]; intro ε hε; choose N h1 h2 using (mk _).mp harmonic ε hε
+  rw [coe]; intro ε hε; obtain ⟨N, h1, h2⟩ := (mk _).mp harmonic ε hε
   use N.toNat; intro j _ k _; specialize h2 (j+1) _ (k+1) _ <;> try omega
   simp_all
 

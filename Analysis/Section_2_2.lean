@@ -379,9 +379,10 @@ theorem Nat.not_lt_self {a: Nat} (h : a < a) : False := by
 
 theorem Nat.lt_of_le_of_lt {a b c : Nat} (hab: a ≤ b) (hbc: b < c) : a < c := by
   rw [lt_iff_add_pos] at *
-  choose d hd using hab
-  choose e he1 he2 using hbc
-  use d + e; split_ands
+  rw [le_iff] at hab
+  obtain ⟨d, hd⟩ := hab
+  obtain ⟨e, he1, he2⟩ := hbc
+  use d + e; constructor
   . exact add_pos_right d he1
   . rw [he2, hd, add_assoc]
 

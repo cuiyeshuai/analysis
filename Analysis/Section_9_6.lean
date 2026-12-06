@@ -129,8 +129,8 @@ theorem BddOn.of_continuous_on_compact {a b:ℝ} (_h:a < b) {f:ℝ → ℝ} (hf:
   rw [ContinuousWithinAt.iff] at hf
   replace hf := hf.comp (fun j ↦ haX (n j)) hconv
   apply Metric.isBounded_range_of_tendsto at hf
-  rw [isBounded_def] at hf; choose M hpos hM using hf
-  choose j hj using exists_nat_gt M
+  rw [isBounded_def] at hf; obtain ⟨M, hpos, hM⟩ := hf
+  obtain ⟨j, hj⟩ := exists_nat_gt M
   replace hx := (hx (n j)).2.2
   replace hM : f (x (n j)) ∈ Set.Icc (-M) M := by grind
   simp [←abs_le] at hM
@@ -159,7 +159,7 @@ theorem BddBelowOn.isMinOn {f:ℝ → ℝ} {X:Set ℝ} {x₀:ℝ} (h: IsMinOn f 
 theorem IsMaxOn.of_continuous_on_compact {a b:ℝ} (h:a < b) {f:ℝ → ℝ} (hf: ContinuousOn f (.Icc a b)) :
   ∃ xmax ∈ Set.Icc a b, IsMaxOn f (.Icc a b) xmax := by
   -- This proof is written to follow the structure of the original text.
-  choose M hM using BddOn.of_continuous_on_compact h hf
+  obtain ⟨M, hM⟩ := BddOn.of_continuous_on_compact h hf
   set E := f '' (.Icc a b)
   have hE : E ⊆ .Icc (-M) M := by rintro _ ⟨ x, hx, rfl ⟩; simp [hM x hx, ←abs_le]
   have hnon : E ≠ ∅ := by simp [E]; contrapose! h; grind [Set.Icc_eq_empty_iff]
@@ -242,11 +242,11 @@ theorem sInf.of_isMinOn {f:ℝ → ℝ} {X:Set ℝ} {x₀:ℝ} (hx₀: x₀ ∈ 
   refine ⟨ ⟨x₀, hx₀, rfl ⟩, h ⟩
 
 theorem sSup.of_continuous_on_compact {a b:ℝ} (h:a < b) (f:ℝ → ℝ) (hf: ContinuousOn f (.Icc a b)) : ∃ xmax ∈ Set.Icc a b, sSup (f '' .Icc a b) = f xmax := by
-  choose x hx h' using IsMaxOn.of_continuous_on_compact h hf
+  obtain ⟨x, hx, h'⟩ := IsMaxOn.of_continuous_on_compact h hf
   grind [sSup.of_isMaxOn]
 
 theorem sInf.of_continuous_on_compact {a b:ℝ} (h:a < b) (f:ℝ → ℝ) (hf: ContinuousOn f (.Icc a b)) : ∃ xmin ∈ Set.Icc a b, sInf (f '' .Icc a b) = f xmin := by
-  choose x hx h' using IsMinOn.of_continuous_on_compact h hf
+  obtain ⟨x, hx, h'⟩ := IsMinOn.of_continuous_on_compact h hf
   grind [sInf.of_isMinOn]
 
 /-- Exercise 9.6.1 a) -/

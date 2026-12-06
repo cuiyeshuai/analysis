@@ -69,7 +69,7 @@ theorem _root_.Filter.Tendsto.of_div' {a b L:ℝ} (hab: a < b) {f g f' g': ℝ �
     by_contra this
     simp at hx
     have := HasDerivWithinAt.exist_zero hx.1 (hgcon.mono ?_) (hg.mono ?_) ?_
-    choose y hy hgy using this; simp at hy
+    obtain ⟨y, hy, hgy⟩ := this; simp at hy
     have : y ∈ Set.Icc a b := ?_
     specialize hgnon y this
     rw [DifferentiableOn.eq_1] at hf hg; specialize hg y this
@@ -92,7 +92,7 @@ theorem _root_.Filter.Tendsto.of_div' {a b L:ℝ} (hab: a < b) {f g f' g': ℝ �
       replace hdiff : DifferentiableOn ℝ h (.Ioo a (x n)) := hdiff.mono ?_
       have ha : h a = 0 := ?_
       have hb : h (x n) = 0 := ?_
-      choose yn hyn hdh using HasDerivWithinAt.exist_zero hx.1 hcon hdiff (by grind)
+      obtain ⟨yn, hyn, hdh⟩ := HasDerivWithinAt.exist_zero hx.1 hcon hdiff (by grind)
       use yn, hyn
       rw [DifferentiableOn.eq_1] at hf hg
       have h1 : HasDerivWithinAt f (f' yn) (.Ioo a (x n)) yn := by

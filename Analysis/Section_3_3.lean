@@ -111,7 +111,7 @@ abbrev SetTheory.Set.P_3_3_3b : Nat → Nat → Prop := fun x y ↦ (y+1:ℕ) = 
 
 theorem SetTheory.Set.not_P_3_3_3b_existsUnique : ¬ ∀ x, ∃! y: Nat, P_3_3_3b x y := by
   by_contra h
-  choose n hn _ using h (0:Nat)
+  obtain ⟨n, hn, _⟩ := h (0:Nat)
   have : ((0:Nat):ℕ) = 0 := by simp [OfNat.ofNat]
   simp [P_3_3_3b, this] at hn
 

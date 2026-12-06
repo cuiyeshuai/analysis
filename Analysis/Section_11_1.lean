@@ -373,12 +373,12 @@ noncomputable abbrev Partition.join {I J K:BoundedInterval} (P: Partition I) (Q:
   exists_unique x hx := by
     have := congr(x ∈ $(h.1))
     simp [mem_iff, h.2] at hx; obtain hx | hx := hx
-    . choose L _ _ using (P.exists_unique _ hx).exists
+    . obtain ⟨L, hLP, hxL⟩ := (P.exists_unique _ hx).exists
       apply ExistsUnique.intro L (by grind)
       intro K ⟨hK, hxK⟩; simp at hK; obtain _ | hKQ := hK
       map_tacs [apply (P.exists_unique _ hx).unique; apply (K.subset_iff _).mp (Q.contains _ hKQ) at hxK]
       all_goals grind
-    choose L hLQ hxL using (Q.exists_unique _ hx).exists
+    obtain ⟨L, hLQ, hxL⟩ := (Q.exists_unique _ hx).exists
     apply ExistsUnique.intro L (by grind)
     intro K ⟨hK, hxK⟩; simp at hK; obtain hKP | _ := hK
     map_tacs [apply (K.subset_iff _).mp (P.contains _ hKP) at hxK; apply (Q.exists_unique _ hx).unique]
@@ -396,7 +396,7 @@ theorem Partition.intervals_of_join {I J K:BoundedInterval} {h:K.joins I J} (P: 
 noncomputable abbrev Partition.add_empty {I:BoundedInterval} (P: Partition I) : Partition I := {
   intervals := P.intervals ∪ {∅}
   exists_unique x hx := by
-    choose J _ _ using (P.exists_unique _ hx).exists
+    obtain ⟨J, hJP, hxJ⟩ := (P.exists_unique _ hx).exists
     apply ExistsUnique.intro J (by aesop)
     intro K ⟨ hK, _ ⟩; simp at hK; obtain rfl | hK := hK
     · simp_all [mem_iff]
@@ -411,7 +411,7 @@ open Classical in
 noncomputable abbrev Partition.remove_empty {I:BoundedInterval} (P: Partition I) : Partition I := {
   intervals := P.intervals.filter (fun J ↦ (J:Set ℝ).Nonempty)
   exists_unique x hx := by
-    choose J _ _ using (P.exists_unique _ hx).exists
+    obtain ⟨J, hJP, hxJ⟩ := (P.exists_unique _ hx).exists
     apply ExistsUnique.intro J (by grind [mem_iff, Set.nonempty_of_mem])
     intro K ⟨ hK, _ ⟩; simp at hK
     apply (P.exists_unique _ hx).unique <;> grind
@@ -603,7 +603,7 @@ theorem Partition.sum_of_length  (I: BoundedInterval) (P: Partition I) :
   simp [length_of_subsingleton, length, -Set.subsingleton_coe] at h
   have : ∃ K L : BoundedInterval, K ∈ P ∧ I.joins L K := by
     by_cases hI' : I.b ∈ I
-    . choose K hK hbK using (P.exists_unique I.b hI').exists
+    . obtain ⟨K, hK, hbK⟩ := (P.exists_unique I.b hI').exists
       observe hKI : K ⊆ I
       by_cases hsub : Subsingleton (K:Set ℝ)
       . simp_all [mem_iff]
@@ -663,7 +663,7 @@ theorem Partition.sum_of_length  (I: BoundedInterval) (P: Partition I) :
       have hKI' := _root_.trans (_root_.trans K.Ioo_subset hKI) I.subset_Icc
       simp only [subset_iff] at hKI'
       have hKb : K.b = I.b := by
-        rw [le_antisymm_iff]; split_ands
+        rw [le_antisymm_iff]; constructor
         . apply csSup_le_csSup bddAbove_Icc (by simp [hsub]) at hKI'
           simp_all [csSup_Ioo hsub, csSup_Icc (le_of_lt h)]
         have := K.subset_Icc _ hbK; simp [mem_iff] at this; exact this.2
@@ -689,7 +689,7 @@ theorem Partition.sum_of_length  (I: BoundedInterval) (P: Partition I) :
         | Ioc c₂ b₂ => use Ioc a₁ c₂, hK; simp_all; apply join_Ioc_Ioc <;> order
         | Ico _ _ => simp [mem_iff, subset_iff] at *; grind
       | Ico _ _ => simp [mem_iff] at hI'
-    choose c hc hK using P.exist_right h hI'
+    obtain ⟨c, hc, hK⟩ := P.exist_right h hI'
     cases I with
     | Ioo a₁ b₁ =>
       obtain hK | hK := hK <;> simp_all [mem_iff]
@@ -735,7 +735,7 @@ theorem Partition.sum_of_length  (I: BoundedInterval) (P: Partition I) :
           have heq := (P.exists_unique x hIx).unique ⟨hJP, hx⟩ ⟨hK, hxK⟩
           exact hJK heq
     }, rfl⟩
-  choose P' hP' using this
+  obtain ⟨P', hP'⟩ := this
   rw [h3, ←Finset.add_sum_erase _ _ hK, ←hP', add_comm]; congr
   apply hn; simp [hP', Finset.card_erase_of_mem hK, hcard]
 
@@ -794,8 +794,8 @@ noncomputable instance Partition.instMax (I: BoundedInterval) : Max (Partition I
   max P P' := {
     intervals := Finset.image₂ (fun J K ↦ J ∩ K) P.intervals P'.intervals
     exists_unique x hx := by
-      choose J _ _ using P.exists_unique _ hx
-      choose K _ _ using P'.exists_unique _ hx
+      obtain ⟨J, hJ, _⟩ := P.exists_unique _ hx
+      obtain ⟨K, hK, _⟩ := P'.exists_unique _ hx
       simp at *
       apply ExistsUnique.intro (J ∩ K)
       . simp_all; grind

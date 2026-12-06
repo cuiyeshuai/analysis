@@ -230,7 +230,7 @@ theorem PosintDecimal.exists_unique (n:ℕ) : n > 0 → ∃! p:PosintDecimal, (p
   set r := (m+1) % 10
   have hr : r < 10 := by grind
   specialize hind s _ _ <;> try linarith
-  choose b hb huniq using hind; simp at huniq
+  obtain ⟨b, hb, huniq⟩ := hind; simp at huniq
   apply ExistsUnique.intro (b.append (.mk hr))
   . simp [←this, hb]
   intro a ha
@@ -292,12 +292,12 @@ theorem IntDecimal.Int_bij : Function.Bijective IntDecimal.toInt := by
   obtain h | rfl | h := lt_trichotomy n 0
   . generalize e: -n = m
     lift m to Nat using (by omega)
-    choose p hp _ using PosintDecimal.exists_unique _ (show 0 < m by omega)
+    obtain ⟨p, hp, _⟩ := PosintDecimal.exists_unique _ (show 0 < m by omega)
     use neg p
     simp [toInt, hp, ←e]
   . use zero; simp [toInt]
   lift n to Nat using (by omega); simp at h
-  choose p hp _ using PosintDecimal.exists_unique _ h
+  obtain ⟨p, hp, _⟩ := PosintDecimal.exists_unique _ h
   use pos p
   simp [toInt, hp]
 

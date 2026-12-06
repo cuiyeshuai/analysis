@@ -721,7 +721,7 @@ theorem UniformContinuousOn.of_continuousOn {a b:ℝ} {f:ℝ → ℝ}
   -- This proof is written to follow the structure of the original text.
   by_contra h; rw [iff_preserves_equiv] at h
   simp [-Set.mem_Icc] at h
-  choose x hx y hy hequiv ε hε h using h
+  obtain ⟨x, hx, y, hy, hequiv, ε, hε, h⟩ := h
   set E : Set ℕ := {n | ¬ ε.Close (f (x n)) (f (y n)) }
   have hE : Infinite E := by
     rw [←not_finite_iff_infinite]

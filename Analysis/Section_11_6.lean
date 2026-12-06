@@ -31,7 +31,7 @@ theorem integ_of_monotone {a b:ℝ} {f:ℝ → ℝ} (hf: MonotoneOn f (Icc a b))
   set I := Icc a b
   have hab' : a ≤ b := by linarith
   have (ε:ℝ) (hε: 0 < ε) : upper_integral f I - lower_integral f I ≤ ((f b - f a) * (b-a)) *ε := by
-    choose N hN using exists_nat_gt (1/ε)
+    obtain ⟨N, hN⟩ := exists_nat_gt (1/ε)
     have hNpos : 0 < N := by rify; linarith [show 0 < 1/ε by positivity]
     set δ := (b-a)/N
     have hδpos : 0 < δ := by positivity
@@ -58,7 +58,7 @@ theorem integ_of_monotone {a b:ℝ} {f:ℝ → ℝ} (hf: MonotoneOn f (Icc a b))
         have hxaδ : 0 ≤ (x-a)/δ := by positivity
         have hxb : x < b := lt_of_le_of_ne hx.2 hb
         have hxj : x ∈ e j := by
-          simp [e, mem_iff, j]; split_ands
+          simp [e, mem_iff, j]; constructor
           . calc
               _ ≤ a + δ * ((x-a)/δ) := by gcongr; grind [Nat.floor_le]
               _ = x := by grind

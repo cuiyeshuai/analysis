@@ -681,17 +681,17 @@ theorem IntegrableOn.max {I: BoundedInterval} {f g:ℝ → ℝ} (hf: IntegrableO
   -- This proof is written to follow the structure of the original text.
   unfold IntegrableOn at hf hg
   have hmax_bound : BddOn (f ⊔ g) I := by
-    choose M hM using hf.1; choose M' hM' using hg.1
+    obtain ⟨M, hM⟩ := hf.1; obtain ⟨M', hM'⟩ := hg.1
     use M ⊔ M'; peel hM with x hx hM; specialize hM' _ hx
     simp only [Pi.sup_apply]
     exact abs_max_le_max_abs_abs.trans (sup_le_sup hM hM')
   have lower_le_upper : 0 ≤ upper_integral (f ⊔ g) I - lower_integral (f ⊔ g) I := by linarith [lower_integral_le_upper hmax_bound]
   have (ε:ℝ) (hε: 0 < ε) : upper_integral (f ⊔ g) I - lower_integral (f ⊔ g) I ≤ 4*ε := by
-    choose f' hf'min hf'const hf'int using gt_of_lt_lower_integral hf.1 (show integ f I - ε < lower_integral f I
+    obtain ⟨f', hf'min, hf'const, hf'int⟩ := gt_of_lt_lower_integral hf.1 (show integ f I - ε < lower_integral f I
     by unfold integ; linarith [hf.2])
-    choose g' hg'min hg'const hg'int using gt_of_lt_lower_integral hg.1 (show integ g I - ε < lower_integral g I by unfold integ; linarith [hg.2])
-    choose f'' hf''max hf''const hf''int using lt_of_gt_upper_integral hf.1 (show upper_integral f I < integ f I + ε by unfold integ; linarith)
-    choose g'' hg''max hg''const hg''int using lt_of_gt_upper_integral hg.1 (show upper_integral g I < integ g I + ε by unfold integ; linarith)
+    obtain ⟨g', hg'min, hg'const, hg'int⟩ := gt_of_lt_lower_integral hg.1 (show integ g I - ε < lower_integral g I by unfold integ; linarith [hg.2])
+    obtain ⟨f'', hf''max, hf''const, hf''int⟩ := lt_of_gt_upper_integral hf.1 (show upper_integral f I < integ f I + ε by unfold integ; linarith)
+    obtain ⟨g'', hg''max, hg''const, hg''int⟩ := lt_of_gt_upper_integral hg.1 (show upper_integral g I < integ g I + ε by unfold integ; linarith)
     set h := (f'' - f') + (g'' - g')
     have hf'_integ := integ_of_piecewise_const hf'const
     have hg'_integ := integ_of_piecewise_const hg'const
@@ -715,7 +715,7 @@ theorem IntegrableOn.max {I: BoundedInterval} {f g:ℝ → ℝ} (hf: IntegrableO
     have hf'g'_le := integ_le_lower_integral hmax_bound hf'g'_maj hf'g'_const
     have : MinorizesOn (f'' ⊔ g'') (f' ⊔ g' + h) I := by
       peel hf'min with x hx hf'min; specialize hg'min _ hx; specialize hf''max _ hx; specialize hg''max _ hx
-      simp [h]; split_ands <;> linarith [le_max_left (f' x) (g' x), le_max_right (f' x) (g' x)]
+      simp [h]; constructor <;> linarith [le_max_left (f' x) (g' x), le_max_right (f' x) (g' x)]
     have hf'g'_integ := integ_of_piecewise_const hf'g'_const
     have hf''g''_integ := integ_of_piecewise_const hf''g''_const
     have hf'g'h_integ := hf'g'_integ.1.add hh_IntegrableOn.eq.1
@@ -753,8 +753,8 @@ theorem integ_of_mul_nonneg {I: BoundedInterval} {f g:ℝ → ℝ} (hf: Integrab
     rw [←BoundedInterval.length_of_subsingleton]
     simp_all [Set.not_nonempty_iff_eq_empty]
   unfold IntegrableOn at hf hg
-  choose M₁ hM₁ using hf.1
-  choose M₂ hM₂ using hg.1
+  obtain ⟨M₁, hM₁⟩ := hf.1
+  obtain ⟨M₂, hM₂⟩ := hg.1
   have hM₁pos : 0 ≤ M₁ := (abs_nonneg _).trans (hM₁ hI.some hI.some_mem)
   have hM₂pos : 0 ≤ M₂ := (abs_nonneg _).trans (hM₂ hI.some hI.some_mem)
   have hmul_bound : BddOn (f * g) I := by
@@ -764,49 +764,57 @@ theorem integ_of_mul_nonneg {I: BoundedInterval} {f g:ℝ → ℝ} (hf: Integrab
     linarith [lower_integral_le_upper hmul_bound]
   have (ε:ℝ) (hε: 0 < ε) : upper_integral (f * g) I - lower_integral (f * g) I ≤ 2*(M₁+M₂)*ε := by
     have : ∃ f', MinorizesOn f' f I ∧ PiecewiseConstantOn f' I ∧ integ f I - ε < PiecewiseConstantOn.integ f' I ∧ MajorizesOn f' 0 I := by
-      choose f' hf'min hf'const hf'int using gt_of_lt_lower_integral hf.1 (show integ f I - ε < lower_integral f I by linarith)
+      obtain ⟨f', hf'min, hf'const, hf'int⟩ := gt_of_lt_lower_integral hf.1 (show integ f I - ε < lower_integral f I by linarith)
       use max f' 0
       have hzero := (ConstantOn.of_const' 0 I).piecewiseConstantOn
-      split_ands
+      constructor
       . peel hf_nonneg with x hx _; specialize hf'min _ hx; aesop
+      constructor
       . exact hf'const.max hzero
+      constructor
       . apply lt_of_lt_of_le hf'int (hf'const.integ_mono _ (hf'const.max hzero)); simp
       intro _; simp
-    choose f' hf'min hf'const hf'int hf'_nonneg using this
+    obtain ⟨f', hf'min, hf'const, hf'int, hf'_nonneg⟩ := this
     have : ∃ g', MinorizesOn g' g I ∧ PiecewiseConstantOn g' I ∧ integ g I - ε < PiecewiseConstantOn.integ g' I ∧ MajorizesOn g' 0 I := by
       obtain ⟨ g', hg'min, hg'const, hg'int ⟩ := gt_of_lt_lower_integral hg.1 (show integ g I - ε < lower_integral g I by linarith)
       use max g' 0
       have hzero := (ConstantOn.of_const' 0 I).piecewiseConstantOn
-      split_ands
+      constructor
       . peel hg_nonneg with x hx _; specialize hg'min _ hx; aesop
+      constructor
       . exact hg'const.max hzero
+      constructor
       . apply lt_of_lt_of_le hg'int (hg'const.integ_mono _ (hg'const.max hzero)); simp
       intro _; simp
-    choose g' hg'min hg'const hg'int hg'_nonneg using this
+    obtain ⟨g', hg'min, hg'const, hg'int, hg'_nonneg⟩ := this
     have : ∃ f'', MajorizesOn f'' f I ∧ PiecewiseConstantOn f'' I ∧ PiecewiseConstantOn.integ f'' I < integ f I + ε ∧ MinorizesOn f'' (fun _ ↦ M₁) I := by
       obtain ⟨ f'', hf''maj, hf''const, hf''int ⟩ := lt_of_gt_upper_integral hf.1 (show upper_integral f I < integ f I + ε  by linarith)
       use min f'' (fun _ ↦ M₁)
       have hM₁_piece := (ConstantOn.of_const' M₁ I).piecewiseConstantOn
-      split_ands
+      constructor
       . peel hM₁ with x hx hM₁; rw [abs_le'] at hM₁
         simp [hf''maj _ hx, hM₁.1]
+      constructor
       . exact hf''const.min hM₁_piece
+      constructor
       . apply lt_of_le_of_lt ((hf''const.min hM₁_piece).integ_mono _ hf''const) hf''int
         simp
       intro _; simp
-    choose f'' hf''maj hf''const hf''int hf''bound using this
+    obtain ⟨f'', hf''maj, hf''const, hf''int, hf''bound⟩ := this
     have : ∃ g'', MajorizesOn g'' g I ∧ PiecewiseConstantOn g'' I ∧ PiecewiseConstantOn.integ g'' I < integ g I + ε ∧ MinorizesOn g'' (fun _ ↦ M₂) I := by
       obtain ⟨ g'', hg''maj, hg''const, hg''int ⟩ := lt_of_gt_upper_integral hg.1 (show upper_integral g I < integ g I + ε by linarith)
       use min g'' (fun _ ↦ M₂)
       have hM₂_piece := (ConstantOn.of_const' M₂ I).piecewiseConstantOn
-      split_ands
+      constructor
       . peel hM₂ with x hx hM₂; rw [abs_le'] at hM₂
         simp [hg''maj _ hx, hM₂.1]
+      constructor
       . exact hg''const.min hM₂_piece
+      constructor
       . apply lt_of_le_of_lt ((hg''const.min hM₂_piece).integ_mono _ hg''const) hg''int
         simp
       intro _ _; simp
-    choose g'' hg''maj hg''const hg''int hg''bound using this
+    obtain ⟨g'', hg''maj, hg''const, hg''int, hg''bound⟩ := this
     have hf'g'_const := hf'const.mul hg'const
     have hf'g'_maj : MinorizesOn (f' * g') (f * g) I := by
       peel hf'min with x hx hf'min; specialize hg'min _ hx;
