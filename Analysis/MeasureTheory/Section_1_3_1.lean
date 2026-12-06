@@ -1029,37 +1029,512 @@ theorem AlmostEverywhereEqual.equivalence {d:ℕ} {X: Type*} :
     Equivalence (@AlmostEverywhereEqual d X) :=
   ⟨refl, symm, trans⟩
 
+/-- Helper: sum of non-negative EReal values is nonnegative -/
+private lemma EReal.finset_sum_nonneg {ι : Type*} {s : Finset ι} {f : ι → EReal}
+    (hf : ∀ i ∈ s, 0 ≤ f i) : 0 ≤ ∑ i ∈ s, f i :=
+  Finset.sum_nonneg hf
+
+/-- Helper: a finite sum of EReal values strictly less than ⊤ (and ≠ ⊥) is < ⊤ -/
+private lemma EReal.finset_sum_lt_top {k : ℕ} {f : Fin k → EReal}
+    (hf : ∀ i, f i < ⊤) : ∑ i : Fin k, f i < ⊤ := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    rw [Fin.sum_univ_castSucc]
+    exact EReal.add_lt_top (lt_top_iff_ne_top.mp (ih (fun i => hf i.castSucc)))
+      (lt_top_iff_ne_top.mp (hf (Fin.last k)))
+
+/-- Helper: if a finite sum of nonnegative EReal values equals ⊤, some term equals ⊤ -/
+private lemma EReal.exists_eq_top_of_sum_eq_top {k : ℕ} {f : Fin k → EReal}
+    (hsum : ∑ i : Fin k, f i = ⊤) : ∃ i, f i = ⊤ := by
+  by_contra h
+  push Not at h
+  have hlt : ∀ i, f i < ⊤ := fun i => lt_top_iff_ne_top.mpr (h i)
+  exact (ne_of_lt (EReal.finset_sum_lt_top hlt)) hsum
+
+/-- Helper: weightedMeasureSum inequality when f ≤ g almost everywhere -/
+private lemma UnsignedSimpleFunction.IntegralWellDef.weightedMeasureSum_le_of_aeLe
+    {d k k' : ℕ}
+    {c : Fin k → EReal} {E : Fin k → Set (EuclideanSpace' d)}
+    {c' : Fin k' → EReal} {E' : Fin k' → Set (EuclideanSpace' d)}
+    (hmes : ∀ i, LebesgueMeasurable (E i)) (hmes' : ∀ i, LebesgueMeasurable (E' i))
+    (hnonneg : ∀ i, c i ≥ 0) (hnonneg' : ∀ i, c' i ≥ 0)
+    (hae : AlmostAlways (fun x ↦ (∑ i, (c i) • (EReal.indicator (E i))) x ≤
+                                 (∑ i, (c' i) • (EReal.indicator (E' i))) x)) :
+    weightedMeasureSum c E ≤ weightedMeasureSum c' E' := by
+  let atomMeas : Fin (2^(k+k')) → EReal := fun n => Lebesgue_measure (atom E E' n)
+  have hatom_mes : ∀ n, LebesgueMeasurable (atom E E' n) := atom_measurable hmes hmes'
+  let N : Set (EuclideanSpace' d) :=
+    { x | ¬ ((∑ i, (c i) • (EReal.indicator (E i))) x ≤
+             (∑ i, (c' i) • (EReal.indicator (E' i))) x) }
+  have hN_null : Lebesgue_outer_measure N = 0 := hae
+  have hmem_E : ∀ n : Fin (2^(k+k')), ∀ x ∈ atom E E' n, ∀ i : Fin k,
+      (x ∈ E i) ↔ atomMembership k k' n i := fun _ _ hx i => (hx.1 i).symm
+  have hmem_E' : ∀ n : Fin (2^(k+k')), ∀ x ∈ atom E E' n, ∀ i : Fin k',
+      (x ∈ E' i) ↔ atomMembership k k' n (k + i) := fun _ _ hx i => (hx.2 i).symm
+  have hsum_simp : ∀ n : Fin (2^(k+k')), ∀ x ∈ atom E E' n,
+      ∑ i : Fin k, (c i) * (EReal.indicator (E i) x) =
+      ∑ i : Fin k, if atomMembership k k' n i then c i else 0 := by
+    intro n x hx
+    apply Finset.sum_congr rfl
+    intro i _
+    by_cases h : atomMembership k k' n i
+    · simp only [h]
+      exact indicator_mul_mem (E i) (c i) x ((hmem_E n x hx i).mpr h)
+    · simp only [h]
+      exact indicator_mul_not_mem (E i) (c i) x (fun hc => h ((hmem_E n x hx i).mp hc))
+  have hsum_simp' : ∀ n : Fin (2^(k+k')), ∀ x ∈ atom E E' n,
+      ∑ i : Fin k', (c' i) * (EReal.indicator (E' i) x) =
+      ∑ i : Fin k', if atomMembership k k' n (k + i) then c' i else 0 := by
+    intro n x hx
+    apply Finset.sum_congr rfl
+    intro i _
+    by_cases h : atomMembership k k' n (k + i)
+    · simp only [h]
+      exact indicator_mul_mem (E' i) (c' i) x ((hmem_E' n x hx i).mpr h)
+    · simp only [h]
+      exact indicator_mul_not_mem (E' i) (c' i) x (fun hc => h ((hmem_E' n x hx i).mp hc))
+  have hbit_le : ∀ n : Fin (2^(k+k')), (∃ x ∈ atom E E' n, x ∉ N) →
+      (∑ i : Fin k, if atomMembership k k' n i = true then c i else 0 : EReal) ≤
+      (∑ i : Fin k', if atomMembership k k' n (k + i) = true then c' i else 0 : EReal) := by
+    intro n ⟨x, hx_atom, hx_notN⟩
+    have hle : (∑ i, (c i) • (EReal.indicator (E i))) x ≤
+               (∑ i, (c' i) • (EReal.indicator (E' i))) x := by
+      simpa [N] using hx_notN
+    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul] at hle
+    rw [hsum_simp n x hx_atom, hsum_simp' n x hx_atom] at hle
+    exact hle
+  have hmes_decomp : ∀ i : Fin k, Lebesgue_measure (E i) =
+      ∑ n : Fin (2^(k+k')), if atomMembership k k' n i then atomMeas n else 0 := by
+    intro i
+    let atom' : Fin (2^(k+k')) → Set (EuclideanSpace' d) := fun n =>
+      if atomMembership k k' n i then atom E E' n else ∅
+    have hE_eq : E i = ⋃ n, atom' n := by
+      rw [set_eq_biUnion_atoms E E' i]
+      ext x
+      simp only [Set.mem_iUnion, Set.mem_ofPred_eq]
+      constructor
+      · intro ⟨n, hn, hx⟩; exact ⟨n, by simp only [atom', hn, ite_true]; exact hx⟩
+      · intro ⟨n, hx⟩
+        simp only [atom'] at hx
+        by_cases hn : atomMembership k k' n i
+        · simp only [hn, ite_true] at hx; exact ⟨n, hn, hx⟩
+        · simp only [hn] at hx; exact False.elim hx
+    have hdisj' : Set.univ.PairwiseDisjoint atom' := by
+      intro i₁ _ i₂ _ hi
+      simp only [Function.onFun, atom']
+      by_cases h1 : atomMembership k k' i₁ i <;> by_cases h2 : atomMembership k k' i₂ i
+      · simp only [h1, h2, ite_true]
+        exact atom_pairwiseDisjoint E E' (by trivial) (by trivial) hi
+      · simp only [h1, h2, ite_true]; rw [Set.disjoint_left]; intro _ _; simp
+      · simp only [h1, h2, ite_true]; rw [Set.disjoint_left]; simp
+      · simp only [h1, h2]; rw [Set.disjoint_left]; simp
+    have hmes'_atom : ∀ n, LebesgueMeasurable (atom' n) := fun n => by
+      simp only [atom']
+      split_ifs
+      · exact hatom_mes n
+      · exact LebesgueMeasurable.empty
+    calc Lebesgue_measure (E i) = Lebesgue_measure (⋃ n, atom' n) := by rw [hE_eq]
+      _ = ∑' n, Lebesgue_measure (atom' n) := Lebesgue_measure.finite_union hmes'_atom hdisj'
+      _ = ∑ n : Fin (2^(k+k')), Lebesgue_measure (atom' n) := tsum_fintype _
+      _ = ∑ n : Fin (2^(k+k')), if atomMembership k k' n i then atomMeas n else 0 := by
+          congr 1; funext n; simp only [atom']
+          split_ifs
+          · rfl
+          · exact Lebesgue_measure.empty
+  have hmes_decomp' : ∀ i : Fin k', Lebesgue_measure (E' i) =
+      ∑ n : Fin (2^(k+k')), if atomMembership k k' n (k + i) then atomMeas n else 0 := by
+    intro i
+    let atom'' : Fin (2^(k+k')) → Set (EuclideanSpace' d) := fun n =>
+      if atomMembership k k' n (k + i) then atom E E' n else ∅
+    have hE'_eq : E' i = ⋃ n, atom'' n := by
+      rw [set_eq_biUnion_atoms' E E' i]
+      ext x
+      simp only [Set.mem_iUnion, Set.mem_ofPred_eq]
+      constructor
+      · intro ⟨n, hn, hx⟩; exact ⟨n, by simp only [atom'', hn, ite_true]; exact hx⟩
+      · intro ⟨n, hx⟩
+        simp only [atom''] at hx
+        by_cases hn : atomMembership k k' n (k + i)
+        · simp only [hn, ite_true] at hx; exact ⟨n, hn, hx⟩
+        · simp only [hn] at hx; exact False.elim hx
+    have hdisj'' : Set.univ.PairwiseDisjoint atom'' := by
+      intro i₁ _ i₂ _ hi
+      simp only [Function.onFun, atom'']
+      by_cases h1 : atomMembership k k' i₁ (k + i) <;> by_cases h2 : atomMembership k k' i₂ (k + i)
+      · simp only [h1, h2, ite_true]
+        exact atom_pairwiseDisjoint E E' (by trivial) (by trivial) hi
+      · simp only [h1, h2, ite_true]; rw [Set.disjoint_left]; intro _ _; simp
+      · simp only [h1, h2, ite_true]; rw [Set.disjoint_left]; simp
+      · simp only [h1, h2]; rw [Set.disjoint_left]; simp
+    have hmes''_atom : ∀ n, LebesgueMeasurable (atom'' n) := fun n => by
+      simp only [atom'']
+      split_ifs
+      · exact hatom_mes n
+      · exact LebesgueMeasurable.empty
+    calc Lebesgue_measure (E' i) = Lebesgue_measure (⋃ n, atom'' n) := by rw [hE'_eq]
+      _ = ∑' n, Lebesgue_measure (atom'' n) := Lebesgue_measure.finite_union hmes''_atom hdisj''
+      _ = ∑ n : Fin (2^(k+k')), Lebesgue_measure (atom'' n) := tsum_fintype _
+      _ = ∑ n : Fin (2^(k+k')), if atomMembership k k' n (k + i) then atomMeas n else 0 := by
+          congr 1; funext n; simp only [atom'']
+          split_ifs
+          · rfl
+          · exact Lebesgue_measure.empty
+  have hlhs : weightedMeasureSum c E =
+      ∑ n : Fin (2^(k+k')), atomMeas n * (∑ i : Fin k, if atomMembership k k' n i then c i else 0) := by
+    calc weightedMeasureSum c E
+        = ∑ i : Fin k, (c i) * (∑ n : Fin (2^(k+k')), if atomMembership k k' n i then atomMeas n else 0) := by
+            unfold weightedMeasureSum
+            congr 1; ext i; congr 1; exact hmes_decomp i
+      _ = ∑ i : Fin k, ∑ n : Fin (2^(k+k')), if atomMembership k k' n i then (c i) * atomMeas n else 0 := by
+            congr 1; ext i
+            have hf_nn : ∀ n : Fin (2^(k+k')), 0 ≤ (if atomMembership k k' n i then atomMeas n else 0) := fun n => by
+              split_ifs; exact Lebesgue_outer_measure.nonneg _; rfl
+            rw [EReal.mul_finset_sum_of_nonneg (2^(k+k')) (c i) _ hf_nn]
+            congr 1; ext n; split_ifs <;> simp
+      _ = ∑ n : Fin (2^(k+k')), ∑ i : Fin k, if atomMembership k k' n i then (c i) * atomMeas n else 0 :=
+            Finset.sum_comm
+      _ = ∑ n : Fin (2^(k+k')), atomMeas n * (∑ i : Fin k, if atomMembership k k' n i then c i else 0) := by
+            congr 1; ext n
+            have hc_nn : ∀ i : Fin k, 0 ≤ (if atomMembership k k' n i then c i else 0) := fun i => by
+              split_ifs; exact hnonneg i; rfl
+            rw [EReal.mul_finset_sum_of_nonneg k (atomMeas n) _ hc_nn]
+            congr 1; ext i; split_ifs
+            · exact (EReal.mul_comm (atomMeas n) (c i)).symm
+            · simp
+  have hrhs : weightedMeasureSum c' E' =
+      ∑ n : Fin (2^(k+k')), atomMeas n * (∑ i : Fin k', if atomMembership k k' n (k + i) then c' i else 0) := by
+    calc weightedMeasureSum c' E'
+        = ∑ i : Fin k', (c' i) * (∑ n : Fin (2^(k+k')), if atomMembership k k' n (k + i) then atomMeas n else 0) := by
+            unfold weightedMeasureSum
+            congr 1; ext i; congr 1; exact hmes_decomp' i
+      _ = ∑ i : Fin k', ∑ n : Fin (2^(k+k')), if atomMembership k k' n (k + i) then (c' i) * atomMeas n else 0 := by
+            congr 1; ext i
+            have hf_nn : ∀ n : Fin (2^(k+k')), 0 ≤ (if atomMembership k k' n (k + i) then atomMeas n else 0) := fun n => by
+              split_ifs; exact Lebesgue_outer_measure.nonneg _; rfl
+            rw [EReal.mul_finset_sum_of_nonneg (2^(k+k')) (c' i) _ hf_nn]
+            congr 1; ext n; split_ifs <;> simp
+      _ = ∑ n : Fin (2^(k+k')), ∑ i : Fin k', if atomMembership k k' n (k + i) then (c' i) * atomMeas n else 0 :=
+            Finset.sum_comm
+      _ = ∑ n : Fin (2^(k+k')), atomMeas n * (∑ i : Fin k', if atomMembership k k' n (k + i) then c' i else 0) := by
+            congr 1; ext n
+            have hc'_nn : ∀ i : Fin k', 0 ≤ (if atomMembership k k' n (k + i) then c' i else 0) := fun i => by
+              split_ifs; exact hnonneg' i; rfl
+            rw [EReal.mul_finset_sum_of_nonneg k' (atomMeas n) _ hc'_nn]
+            congr 1; ext i; split_ifs
+            · exact (EReal.mul_comm (atomMeas n) (c' i)).symm
+            · simp
+  rw [hlhs, hrhs]
+  apply Finset.sum_le_sum
+  intro n _
+  by_cases h_wit : ∃ x ∈ atom E E' n, x ∉ N
+  · exact mul_le_mul_of_nonneg_left (hbit_le n h_wit) (Lebesgue_outer_measure.nonneg _)
+  · push Not at h_wit
+    have hsub : atom E E' n ⊆ N := fun x hx => by
+      by_contra hnot
+      exact h_wit x hx (by simpa [N] using hnot)
+    have hle_zero : atomMeas n ≤ 0 := by
+      calc atomMeas n = Lebesgue_outer_measure (atom E E' n) := rfl
+        _ ≤ Lebesgue_outer_measure N := Lebesgue_outer_measure.mono hsub
+        _ = 0 := hN_null
+    have hzero : atomMeas n = 0 := le_antisymm hle_zero (Lebesgue_outer_measure.nonneg _)
+    simp only [hzero, zero_mul, le_refl]
+
 /-- Exercise 1.3.1 (i) (Unsigned linearity, sum) -/
 lemma UnsignedSimpleFunction.integral_add {d:ℕ} {f g: EuclideanSpace' d → EReal} (hf: UnsignedSimpleFunction f) (hg: UnsignedSimpleFunction g) :
   (hf.add hg).integ = hf.integ + hg.integ := by
-  sorry
+  -- [Exercise solution]
+  have ⟨k₁, c₁, E₁, ⟨hmes₁, heq₁⟩⟩ := hf
+  have ⟨k₂, c₂, E₂, ⟨hmes₂, heq₂⟩⟩ := hg
+  let c : Fin (k₁ + k₂) → EReal := fun i => if h : i < k₁ then c₁ ⟨i, h⟩ else c₂ ⟨i - k₁, by omega⟩
+  let E : Fin (k₁ + k₂) → Set (EuclideanSpace' d) := fun i => if h : i < k₁ then E₁ ⟨i, h⟩ else E₂ ⟨i - k₁, by omega⟩
+  have hmes : ∀ i, LebesgueMeasurable (E i) := fun i => by
+    dsimp [E]
+    split_ifs with h
+    · exact (hmes₁ ⟨i, h⟩).1
+    · exact (hmes₂ ⟨i - k₁, by omega⟩).1
+  have hnonneg : ∀ i, c i ≥ 0 := fun i => by
+    dsimp [c]
+    split_ifs with h
+    · exact (hmes₁ ⟨i, h⟩).2
+    · exact (hmes₂ ⟨i - k₁, by omega⟩).2
+  have heq : f + g = ∑ i, (c i) • (EReal.indicator (E i)) := by
+    ext x
+    rw [heq₁, heq₂]
+    simp [c, E, Fin.sum_univ_add]
+  have h_add := (hf.add hg).integral_eq hmes hnonneg heq
+  have h_f := hf.integral_eq (fun i => (hmes₁ i).1) (fun i => (hmes₁ i).2) heq₁
+  have h_g := hg.integral_eq (fun i => (hmes₂ i).1) (fun i => (hmes₂ i).2) heq₂
+  rw [h_add, h_f, h_g]
+  simp only [c, E, Fin.sum_univ_add]
+  congr 1 <;> apply Finset.sum_congr rfl <;> intro i _
+  · simp [i.isLt]
+  · have hnot : ¬ (k₁ + (i : ℕ) < k₁) := by omega
+    simp [hnot]
 
 /-- Exercise 1.3.1 (i) (Unsigned linearity, scalar multiple) -/
 lemma UnsignedSimpleFunction.integral_smul {d:ℕ} {f: EuclideanSpace' d → EReal} (hf: UnsignedSimpleFunction f) {c:EReal} (hc: c ≥ 0) :
   (hf.smul hc).integ = c * hf.integ := by
-  sorry
+  -- [Exercise solution]
+  have ⟨k, c', E, ⟨hmes, heq⟩⟩ := hf
+  have hmes' : ∀ i, LebesgueMeasurable (E i) := fun i => (hmes i).1
+  have hnonneg' : ∀ i, c * c' i ≥ 0 := fun i => mul_nonneg hc (hmes i).2
+  have heq' : c • f = ∑ i, (c * c' i) • EReal.indicator (E i) := by
+    rw [heq]
+    ext x
+    simp only [Pi.smul_apply, Finset.sum_apply, smul_eq_mul]
+    rw [EReal.mul_finset_sum_of_nonneg k c (fun i => (c' i) * EReal.indicator (E i) x)
+        (fun i => mul_nonneg (hmes i).2 (EReal.indicator_nonneg' (E i) x))]
+    congr 1; ext i; rw [mul_assoc]
+  have h_smul := (hf.smul hc).integral_eq hmes' hnonneg' heq'
+  have h_f := hf.integral_eq hmes' (fun i => (hmes i).2) heq
+  rw [h_smul, h_f]
+  have hterm_nn : ∀ i, 0 ≤ c' i * Lebesgue_measure (E i) := fun i =>
+    mul_nonneg (hmes i).2 (Lebesgue_outer_measure.nonneg _)
+  rw [EReal.mul_finset_sum_of_nonneg k c _ hterm_nn]
+  congr 1; ext i; rw [mul_assoc]
 
 /-- Exercise 1.3.1 (ii) (Finiteness) -/
 lemma UnsignedSimpleFunction.integral_finite_iff {d:ℕ} {f: EuclideanSpace' d → EReal} (hf: UnsignedSimpleFunction f) :
   (hf.integ < ⊤) ↔ (AlmostAlways (fun x ↦ f x < ⊤)) ∧ (Lebesgue_measure (Support f)) < ⊤ := by
-  sorry
+  -- [Exercise solution]
+  have ⟨k, c, E, hmes_nonneg, heq⟩ := hf
+  have h_integ := hf.integral_eq (fun i => (hmes_nonneg i).1) (fun i => (hmes_nonneg i).2) heq
+  have hterm_nn : ∀ i, 0 ≤ c i * Lebesgue_measure (E i) := fun i =>
+    mul_nonneg (hmes_nonneg i).2 (Lebesgue_outer_measure.nonneg _)
+  constructor
+  · intro hlt
+    rw [h_integ] at hlt
+    have hterm_lt : ∀ i, c i * Lebesgue_measure (E i) < ⊤ := fun i => by
+      have hle : c i * Lebesgue_measure (E i) ≤ ∑ j : Fin k, c j * Lebesgue_measure (E j) :=
+        Finset.single_le_sum (fun j _ => hterm_nn j) (Finset.mem_univ i)
+      exact lt_of_le_of_lt hle hlt
+    constructor
+    · -- AlmostAlways (fun x ↦ f x < ⊤)
+      let E_top : Fin k → Set (EuclideanSpace' d) := fun i => if c i = ⊤ then E i else ∅
+      have hsub : { x | ¬ (f x < ⊤) } ⊆ ⋃ i, E_top i := by
+        intro x hx
+        simp only [Set.mem_ofPred_eq, not_lt, top_le_iff] at hx
+        rw [heq] at hx
+        simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul] at hx
+        obtain ⟨i, hi_top⟩ := EReal.exists_eq_top_of_sum_eq_top hx
+        simp only [Set.mem_iUnion, E_top]
+        refine ⟨i, ?_⟩
+        by_cases hci : c i = ⊤
+        · simp only [hci, ↓reduceIte]
+          by_contra hx_not
+          simp only [EReal.indicator, Real.EReal_fun, Set.indicator'_of_notMem hx_not,
+            EReal.coe_zero, mul_zero] at hi_top
+          exact EReal.zero_ne_top hi_top
+        · exfalso
+          by_cases hx_in : x ∈ E i
+          · simp only [EReal.indicator, Real.EReal_fun, Set.indicator'_of_mem hx_in,
+              EReal.coe_one, mul_one] at hi_top
+            exact hci hi_top
+          · simp only [EReal.indicator, Real.EReal_fun, Set.indicator'_of_notMem hx_in,
+              EReal.coe_zero, mul_zero] at hi_top
+            exact EReal.zero_ne_top hi_top
+      have h_top_zero : ∀ i, Lebesgue_outer_measure (E_top i) = 0 := fun i => by
+        dsimp [E_top]
+        split_ifs with hci
+        · have hterm := hterm_lt i
+          rw [hci] at hterm
+          by_contra hm
+          have hm_pos : 0 < Lebesgue_measure (E i) :=
+            lt_of_le_of_ne (Lebesgue_outer_measure.nonneg _) (Ne.symm hm)
+          rw [EReal.top_mul_of_pos hm_pos] at hterm
+          exact lt_irrefl ⊤ hterm
+        · exact Lebesgue_outer_measure.of_empty d
+      unfold AlmostAlways IsNull
+      have hle := calc Lebesgue_outer_measure { x | ¬ (f x < ⊤) }
+          ≤ Lebesgue_outer_measure (⋃ i, E_top i) := Lebesgue_outer_measure.mono hsub
+        _ ≤ ∑ i : Fin k, Lebesgue_outer_measure (E_top i) := Lebesgue_outer_measure.finite_union_le E_top
+        _ = 0 := by simp [h_top_zero]
+      exact le_antisymm hle (Lebesgue_outer_measure.nonneg _)
+    · -- Lebesgue_measure (Support f) < ⊤
+      let E_pos : Fin k → Set (EuclideanSpace' d) := fun i => if 0 < c i then E i else ∅
+      have hsub : Support f ⊆ ⋃ i, E_pos i := by
+        intro x hx
+        simp only [Support, Set.mem_ofPred_eq] at hx
+        rw [heq] at hx
+        simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul] at hx
+        obtain ⟨i, _, hi_ne⟩ := Finset.exists_ne_zero_of_sum_ne_zero hx
+        simp only [Set.mem_iUnion, E_pos]
+        refine ⟨i, ?_⟩
+        by_cases hci : 0 < c i
+        · simp only [hci, ↓reduceIte]
+          by_contra hx_not
+          simp only [EReal.indicator, Real.EReal_fun, Set.indicator'_of_notMem hx_not,
+            EReal.coe_zero, mul_zero] at hi_ne
+          exact hi_ne rfl
+        · have hci_zero : c i = 0 := le_antisymm (le_of_not_gt hci) (hmes_nonneg i).2
+          simp only [hci_zero, zero_mul] at hi_ne
+          exact absurd rfl hi_ne
+      have h_pos_lt : ∀ i, Lebesgue_outer_measure (E_pos i) < ⊤ := fun i => by
+        dsimp [E_pos]
+        split_ifs with hci
+        · have hterm := hterm_lt i
+          by_contra hm_not
+          have hm_top : Lebesgue_measure (E i) = ⊤ := top_le_iff.mp (le_of_not_gt hm_not)
+          rw [hm_top, EReal.mul_top_of_pos hci] at hterm
+          exact lt_irrefl ⊤ hterm
+        · rw [Lebesgue_outer_measure.of_empty d]; exact EReal.zero_lt_top
+      calc Lebesgue_measure (Support f)
+          ≤ Lebesgue_outer_measure (⋃ i, E_pos i) := Lebesgue_outer_measure.mono hsub
+        _ ≤ ∑ i : Fin k, Lebesgue_outer_measure (E_pos i) := Lebesgue_outer_measure.finite_union_le E_pos
+        _ < ⊤ := EReal.finset_sum_lt_top h_pos_lt
+  · intro ⟨hae_top, hsupp_fin⟩
+    rw [h_integ]
+    apply EReal.finset_sum_lt_top
+    intro i
+    by_cases hci_zero : c i = 0
+    · simp only [hci_zero, zero_mul]; exact EReal.zero_lt_top
+    · have hci_pos : 0 < c i := lt_of_le_of_ne (hmes_nonneg i).2 (Ne.symm hci_zero)
+      by_cases hci_top : c i = ⊤
+      · -- E i ⊆ { x | ¬ (f x < ⊤) }, which is null
+        have hsub : E i ⊆ { x | ¬ (f x < ⊤) } := by
+          intro x hx
+          simp only [Set.mem_ofPred_eq, not_lt, top_le_iff]
+          rw [heq]
+          simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+          have hterm_top : c i * EReal.indicator (E i) x = ⊤ := by
+            rw [hci_top, EReal.indicator_of_mem hx, mul_one]
+          have hterm_le : c i * EReal.indicator (E i) x ≤ ∑ j : Fin k, c j * EReal.indicator (E j) x :=
+            Finset.single_le_sum (fun j _ => mul_nonneg (hmes_nonneg j).2 (EReal.indicator_nonneg' (E j) x)) (Finset.mem_univ i)
+          rw [hterm_top] at hterm_le
+          exact top_le_iff.mp hterm_le
+        have hm_le : Lebesgue_measure (E i) ≤ 0 := by
+          calc Lebesgue_measure (E i)
+              ≤ Lebesgue_outer_measure { x | ¬ (f x < ⊤) } := Lebesgue_outer_measure.mono hsub
+            _ = 0 := hae_top
+        have hm_zero : Lebesgue_measure (E i) = 0 := le_antisymm hm_le (Lebesgue_outer_measure.nonneg _)
+        simp only [hm_zero, mul_zero]; exact EReal.zero_lt_top
+      · -- 0 < c i < ⊤ and E i ⊆ Support f
+        have hsub : E i ⊆ Support f := by
+          intro x hx
+          simp only [Support, Set.mem_ofPred_eq]
+          rw [heq]
+          simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+          have hterm_pos : 0 < c i * EReal.indicator (E i) x := by
+            rw [EReal.indicator_of_mem hx, mul_one]; exact hci_pos
+          have hterm_le : c i * EReal.indicator (E i) x ≤ ∑ j : Fin k, c j * EReal.indicator (E j) x :=
+            Finset.single_le_sum (fun j _ => mul_nonneg (hmes_nonneg j).2 (EReal.indicator_nonneg' (E j) x)) (Finset.mem_univ i)
+          exact ne_of_gt (lt_of_lt_of_le hterm_pos hterm_le)
+        have hm_lt : Lebesgue_measure (E i) < ⊤ :=
+          lt_of_le_of_lt (Lebesgue_outer_measure.mono hsub) hsupp_fin
+        have hci_bot : c i ≠ ⊥ := ne_of_gt (lt_trans EReal.bot_lt_zero hci_pos)
+        have hm_bot : Lebesgue_measure (E i) ≠ ⊥ :=
+          ne_of_gt (lt_of_lt_of_le EReal.bot_lt_zero (Lebesgue_outer_measure.nonneg _))
+        rw [← EReal.coe_toReal hci_top hci_bot, ← EReal.coe_toReal (ne_of_lt hm_lt) hm_bot, ← EReal.coe_mul]
+        exact EReal.coe_lt_top _
 
 /-- Exercise 1.3.1 (iii) (Vanishing) -/
 lemma UnsignedSimpleFunction.integral_eq_zero_iff {d:ℕ} {f: EuclideanSpace' d → EReal} (hf: UnsignedSimpleFunction f) :
   (hf.integ = 0) ↔ AlmostAlways (fun x ↦ f x = 0) := by
-  sorry
+  -- [Exercise solution]
+  have ⟨k, c, E, hmes_nonneg, heq⟩ := hf
+  have h_integ := hf.integral_eq (fun i => (hmes_nonneg i).1) (fun i => (hmes_nonneg i).2) heq
+  have hterm_nn : ∀ i, 0 ≤ c i * Lebesgue_measure (E i) := fun i =>
+    mul_nonneg (hmes_nonneg i).2 (Lebesgue_outer_measure.nonneg _)
+  constructor
+  · intro hzero
+    rw [h_integ] at hzero
+    have hterm_zero : ∀ i, c i * Lebesgue_measure (E i) = 0 := fun i => by
+      have hle : c i * Lebesgue_measure (E i) ≤ ∑ j : Fin k, c j * Lebesgue_measure (E j) :=
+        Finset.single_le_sum (fun j _ => hterm_nn j) (Finset.mem_univ i)
+      rw [hzero] at hle
+      exact le_antisymm hle (hterm_nn i)
+    let E_pos : Fin k → Set (EuclideanSpace' d) := fun i => if c i = 0 then ∅ else E i
+    have hsub : { x | ¬ (f x = 0) } ⊆ ⋃ i, E_pos i := by
+      intro x hx
+      simp only [Set.mem_ofPred_eq] at hx
+      rw [heq] at hx
+      simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul] at hx
+      obtain ⟨i, _, hi_ne⟩ := Finset.exists_ne_zero_of_sum_ne_zero hx
+      simp only [Set.mem_iUnion, E_pos]
+      refine ⟨i, ?_⟩
+      by_cases hci : c i = 0
+      · simp only [hci, zero_mul] at hi_ne; exact absurd rfl hi_ne
+      · simp only [hci, ↓reduceIte]
+        by_contra hx_not
+        simp only [EReal.indicator, Real.EReal_fun, Set.indicator'_of_notMem hx_not,
+          EReal.coe_zero, mul_zero] at hi_ne
+        exact hi_ne rfl
+    have h_pos_zero : ∀ i, Lebesgue_outer_measure (E_pos i) = 0 := fun i => by
+      dsimp [E_pos]
+      split_ifs with hci
+      · exact Lebesgue_outer_measure.of_empty d
+      · have hprod := hterm_zero i
+        rcases mul_eq_zero.mp hprod with hc0 | hm0
+        · exact absurd hc0 hci
+        · exact hm0
+    unfold AlmostAlways IsNull
+    have hle := calc Lebesgue_outer_measure { x | ¬ (f x = 0) }
+        ≤ Lebesgue_outer_measure (⋃ i, E_pos i) := Lebesgue_outer_measure.mono hsub
+      _ ≤ ∑ i : Fin k, Lebesgue_outer_measure (E_pos i) := Lebesgue_outer_measure.finite_union_le E_pos
+      _ = 0 := by simp [h_pos_zero]
+    exact le_antisymm hle (Lebesgue_outer_measure.nonneg _)
+  · intro hae
+    rw [h_integ]
+    apply Finset.sum_eq_zero
+    intro i _
+    by_cases hci : c i = 0
+    · simp [hci]
+    · have hci_pos : 0 < c i := lt_of_le_of_ne (hmes_nonneg i).2 (Ne.symm hci)
+      have hsub : E i ⊆ { x | ¬ (f x = 0) } := by
+        intro x hx
+        simp only [Set.mem_ofPred_eq]
+        rw [heq]
+        simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+        have hterm_pos : 0 < c i * EReal.indicator (E i) x := by
+          rw [EReal.indicator_of_mem hx, mul_one]; exact hci_pos
+        have hterm_le : c i * EReal.indicator (E i) x ≤ ∑ j : Fin k, c j * EReal.indicator (E j) x :=
+          Finset.single_le_sum (fun j _ => mul_nonneg (hmes_nonneg j).2 (EReal.indicator_nonneg' (E j) x)) (Finset.mem_univ i)
+        exact ne_of_gt (lt_of_lt_of_le hterm_pos hterm_le)
+      have hm_le : Lebesgue_measure (E i) ≤ 0 := by
+        calc Lebesgue_measure (E i)
+            ≤ Lebesgue_outer_measure { x | ¬ (f x = 0) } := Lebesgue_outer_measure.mono hsub
+          _ = 0 := hae
+      have hm_zero : Lebesgue_measure (E i) = 0 := le_antisymm hm_le (Lebesgue_outer_measure.nonneg _)
+      simp [hm_zero]
 
 /-- Exercise 1.3.1 (iv) (Equivalence) -/
 lemma UnsignedSimpleFunction.integral_eq_integral_of_aeEqual {d:ℕ} {f g: EuclideanSpace' d → EReal} (hf: UnsignedSimpleFunction f) (hg: UnsignedSimpleFunction g)
   (hae: AlmostEverywhereEqual f g) :
   hf.integ = hg.integ := by
-  sorry
+  -- [Exercise solution]
+  have ⟨k, c, E, hmes_nonneg, heq⟩ := hf
+  have ⟨k', c', E', hmes_nonneg', heq'⟩ := hg
+  have h_f := hf.integral_eq (fun i => (hmes_nonneg i).1) (fun i => (hmes_nonneg i).2) heq
+  have h_g := hg.integral_eq (fun i => (hmes_nonneg' i).1) (fun i => (hmes_nonneg' i).2) heq'
+  rw [h_f, h_g]
+  apply le_antisymm
+  · apply IntegralWellDef.weightedMeasureSum_le_of_aeLe
+      (fun i => (hmes_nonneg i).1) (fun i => (hmes_nonneg' i).1)
+      (fun i => (hmes_nonneg i).2) (fun i => (hmes_nonneg' i).2)
+    rw [← heq, ← heq']
+    exact hae.mp (fun x h => le_of_eq h)
+  · apply IntegralWellDef.weightedMeasureSum_le_of_aeLe
+      (fun i => (hmes_nonneg' i).1) (fun i => (hmes_nonneg i).1)
+      (fun i => (hmes_nonneg' i).2) (fun i => (hmes_nonneg i).2)
+    rw [← heq, ← heq']
+    exact hae.mp (fun x h => le_of_eq h.symm)
 
 /-- Exercise 1.3.1 (v) (Monotonicity) -/
 lemma UnsignedSimpleFunction.integral_le_integral_of_aeLe {d:ℕ} {f g: EuclideanSpace' d → EReal} (hf: UnsignedSimpleFunction f) (hg: UnsignedSimpleFunction g)
   (hae: AlmostAlways (fun x ↦ f x ≤ g x)) :
   hf.integ ≤ hg.integ := by
-  sorry
+  -- [Exercise solution]
+  have ⟨k, c, E, hmes_nonneg, heq⟩ := hf
+  have ⟨k', c', E', hmes_nonneg', heq'⟩ := hg
+  have h_f := hf.integral_eq (fun i => (hmes_nonneg i).1) (fun i => (hmes_nonneg i).2) heq
+  have h_g := hg.integral_eq (fun i => (hmes_nonneg' i).1) (fun i => (hmes_nonneg' i).2) heq'
+  rw [h_f, h_g]
+  apply IntegralWellDef.weightedMeasureSum_le_of_aeLe
+    (fun i => (hmes_nonneg i).1) (fun i => (hmes_nonneg' i).1)
+    (fun i => (hmes_nonneg i).2) (fun i => (hmes_nonneg' i).2)
+  rw [← heq, ← heq']
+  exact hae
 
 /-- Exercise 1.3.1(vi) (Compatibility with Lebesgue measure, indicator) -/
 lemma UnsignedSimpleFunction.indicator {d:ℕ} {E: Set (EuclideanSpace' d)} (hE: LebesgueMeasurable E) :
@@ -1085,11 +1560,61 @@ lemma UnsignedSimpleFunction.integral_indicator {d:ℕ} {E: Set (EuclideanSpace'
   have h := integral_eq (indicator hE) (fun _ => hE) (fun _ => zero_le_one) hrep
   simpa [Fin.sum_univ_one] using h
 
+private lemma SimpleFunction.abs_of_sum_indicator {d k : ℕ} {Y : Type*} [RCLike Y]
+    {f : EuclideanSpace' d → Y} {c : Fin k → Y} {E : Fin k → Set (EuclideanSpace' d)}
+    (hmes : ∀ i, LebesgueMeasurable (E i))
+    (heq : ∀ x, f x = ∑ i : Fin k, c i * algebraMap ℝ Y ((E i).indicator' x)) :
+    UnsignedSimpleFunction (EReal.abs_fun f) := by
+  classical
+  open UnsignedSimpleFunction.IntegralWellDef in
+  let c_atom : Fin (2^k) → EReal := fun n =>
+    ‖∑ i : Fin k, if n.val.testBit i.val then c i else 0‖.toEReal
+  let A : Fin (2^k) → Set (EuclideanSpace' d) := singleAtom E
+  use 2^k, c_atom, A
+  constructor
+  · intro n
+    constructor
+    · simp only [A, singleAtom]
+      exact atom_measurable hmes (fun i => Fin.elim0 i) ⟨n.val, by simp only [add_zero]; exact n.isLt⟩
+    · exact EReal.coe_nonneg.mpr (norm_nonneg _)
+  · ext x
+    simp only [EReal.abs_fun, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+    obtain ⟨n, hn_mem, hn_unique⟩ := exists_unique_singleAtom E x
+    have hf_val : f x = ∑ i : Fin k, if n.val.testBit i.val then c i else 0 := by
+      rw [heq x]
+      apply Finset.sum_congr rfl
+      intro i _
+      rw [mem_singleAtom_iff] at hn_mem
+      by_cases hbit : n.val.testBit i.val = true
+      · simp only [hbit, ↓reduceIte, Set.indicator'_of_mem ((hn_mem i).mp hbit), map_one, mul_one]
+      · have hx_out : x ∉ E i := fun h => hbit ((hn_mem i).mpr h)
+        simp only [hbit, Bool.false_eq_true, ↓reduceIte, Set.indicator'_of_notMem hx_out, map_zero, mul_zero]
+    have hrhs : (∑ m : Fin (2^k), c_atom m * EReal.indicator (A m) x) = c_atom n := by
+      rw [Finset.sum_eq_single n]
+      · simp only [A, EReal.indicator_of_mem hn_mem, mul_one]
+      · intro m _ hm_ne
+        have hx_notin : x ∉ A m := fun h => hm_ne (hn_unique m h)
+        simp only [EReal.indicator_of_notMem hx_notin, mul_zero]
+      · intro h; exact absurd (Finset.mem_univ n) h
+    rw [hrhs, hf_val]
+
 lemma RealSimpleFunction.abs {d:ℕ} {f: EuclideanSpace' d → ℝ} (hf: RealSimpleFunction f) : UnsignedSimpleFunction (EReal.abs_fun f) := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨k, c, E, hmes, heq⟩ := hf
+  apply SimpleFunction.abs_of_sum_indicator hmes (c := c)
+  intro x
+  rw [heq]
+  simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+  rfl
 
 lemma ComplexSimpleFunction.abs {d:ℕ} {f: EuclideanSpace' d → ℂ} (hf: ComplexSimpleFunction f) : UnsignedSimpleFunction (EReal.abs_fun f) := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨k, c, E, hmes, heq⟩ := hf
+  apply SimpleFunction.abs_of_sum_indicator hmes (c := c)
+  intro x
+  rw [heq]
+  simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Complex.indicator, Real.complex_fun]
+  rfl
 
 /-- Definition 1.3.6 (Absolutely convergent simple integral, real) -/
 def RealSimpleFunction.AbsolutelyIntegrable {d:ℕ} {f: EuclideanSpace' d → ℝ} (hf: RealSimpleFunction f) : Prop :=
@@ -1267,50 +1792,410 @@ lemma ComplexSimpleFunction.im {d:ℕ} {f: EuclideanSpace' d → ℂ} (hf: Compl
 noncomputable def ComplexSimpleFunction.integ {d:ℕ} {f: EuclideanSpace' d → ℂ} (hf: ComplexSimpleFunction f) : ℂ :=
   hf.re.integ + Complex.I * hf.im.integ
 
+private lemma UnsignedSimpleFunction.integ_nonneg {d:ℕ} {f: EuclideanSpace' d → EReal}
+    (hf: UnsignedSimpleFunction f) : 0 ≤ hf.integ := by
+  have ⟨k, c, E, hmes_nonneg, heq⟩ := hf
+  rw [hf.integral_eq (fun i => (hmes_nonneg i).1) (fun i => (hmes_nonneg i).2) heq]
+  exact Finset.sum_nonneg (fun i _ => mul_nonneg (hmes_nonneg i).2 (Lebesgue_outer_measure.nonneg _))
+
+private lemma RealSimpleFunction.pos_integ_lt_top {d:ℕ} {f: EuclideanSpace' d → ℝ}
+    {hf: RealSimpleFunction f} (hf_integ: hf.AbsolutelyIntegrable) : (hf.pos).integ < ⊤ := by
+  have hle : (hf.pos).integ ≤ (hf.abs).integ := by
+    apply UnsignedSimpleFunction.integral_le_integral_of_aeLe hf.pos hf.abs
+    apply AlmostAlways.ofAlways
+    intro x
+    simp only [EReal.pos_fun, EReal.abs_fun, Real.norm_eq_abs]
+    exact EReal.coe_le_coe_iff.mpr (max_le (le_abs_self _) (abs_nonneg _))
+  exact lt_of_le_of_lt hle hf_integ
+
+private lemma RealSimpleFunction.neg_integ_lt_top {d:ℕ} {f: EuclideanSpace' d → ℝ}
+    {hf: RealSimpleFunction f} (hf_integ: hf.AbsolutelyIntegrable) : (hf.neg).integ < ⊤ := by
+  have hle : (hf.neg).integ ≤ (hf.abs).integ := by
+    apply UnsignedSimpleFunction.integral_le_integral_of_aeLe hf.neg hf.abs
+    apply AlmostAlways.ofAlways
+    intro x
+    simp only [EReal.neg_fun, EReal.abs_fun, Real.norm_eq_abs]
+    exact EReal.coe_le_coe_iff.mpr (max_le (neg_le_abs _) (abs_nonneg _))
+  exact lt_of_le_of_lt hle hf_integ
+
+private lemma RealSimpleFunction.integ_eq_of_aeEqual {d:ℕ} {f g: EuclideanSpace' d → ℝ}
+    (hf: RealSimpleFunction f) (hg: RealSimpleFunction g) (h_ae: AlmostEverywhereEqual f g) :
+    hf.integ = hg.integ := by
+  have hpos : (hf.pos).integ = (hg.pos).integ := by
+    apply UnsignedSimpleFunction.integral_eq_integral_of_aeEqual hf.pos hg.pos
+    exact h_ae.mp (fun x hx => by simp [EReal.pos_fun, hx])
+  have hneg : (hf.neg).integ = (hg.neg).integ := by
+    apply UnsignedSimpleFunction.integral_eq_integral_of_aeEqual hf.neg hg.neg
+    exact h_ae.mp (fun x hx => by simp [EReal.neg_fun, hx])
+  simp only [RealSimpleFunction.integ, hpos, hneg]
+
+private lemma EReal.eq_coe_toReal_of_nonneg_lt_top {a : EReal} (hnn : 0 ≤ a) (hlt : a < ⊤) :
+    a = (a.toReal : EReal) :=
+  (EReal.coe_toReal (ne_of_lt hlt) (ne_of_gt (lt_of_lt_of_le EReal.bot_lt_zero hnn))).symm
+
 lemma RealSimpleFunction.absolutelyIntegrable_iff {d:ℕ} {f: EuclideanSpace' d → ℝ} (hf: RealSimpleFunction f) : hf.AbsolutelyIntegrable ↔ Lebesgue_measure (Support f) < ⊤ := by
-  sorry
+  -- [Exercise solution]
+  unfold RealSimpleFunction.AbsolutelyIntegrable
+  rw [UnsignedSimpleFunction.integral_finite_iff hf.abs]
+  have hae : AlmostAlways (fun x ↦ EReal.abs_fun f x < ⊤) := by
+    apply AlmostAlways.ofAlways
+    intro x
+    simp only [EReal.abs_fun]
+    exact EReal.coe_lt_top _
+  have hsupp : Support (EReal.abs_fun f) = Support f := by
+    ext x
+    simp only [Support, Set.mem_ofPred_eq, EReal.abs_fun, ne_eq, EReal.coe_eq_zero, norm_eq_zero]
+  rw [hsupp]
+  exact ⟨fun h => h.2, fun h => ⟨hae, h⟩⟩
 
 lemma ComplexSimpleFunction.absolutelyIntegrable_iff {d:ℕ} {f: EuclideanSpace' d → ℂ} (hf: ComplexSimpleFunction f) : hf.AbsolutelyIntegrable ↔ Lebesgue_measure (Support f) < ⊤ := by
-  sorry
+  -- [Exercise solution]
+  unfold ComplexSimpleFunction.AbsolutelyIntegrable
+  rw [UnsignedSimpleFunction.integral_finite_iff hf.abs]
+  have hae : AlmostAlways (fun x ↦ EReal.abs_fun f x < ⊤) := by
+    apply AlmostAlways.ofAlways
+    intro x
+    simp only [EReal.abs_fun]
+    exact EReal.coe_lt_top _
+  have hsupp : Support (EReal.abs_fun f) = Support f := by
+    ext x
+    simp only [Support, Set.mem_ofPred_eq, EReal.abs_fun, ne_eq, EReal.coe_eq_zero, norm_eq_zero]
+  rw [hsupp]
+  exact ⟨fun h => h.2, fun h => ⟨hae, h⟩⟩
+
+private lemma ComplexSimpleFunction.re_absolutelyIntegrable {d:ℕ} {f: EuclideanSpace' d → ℂ}
+    {hf: ComplexSimpleFunction f} (hf_integ: hf.AbsolutelyIntegrable) :
+    hf.re.AbsolutelyIntegrable := by
+  rw [RealSimpleFunction.absolutelyIntegrable_iff]
+  rw [ComplexSimpleFunction.absolutelyIntegrable_iff] at hf_integ
+  have hsub : Support (Complex.re_fun f) ⊆ Support f := by
+    intro x hx
+    simp only [Support, Set.mem_ofPred_eq, Complex.re_fun] at hx ⊢
+    intro h0
+    apply hx
+    simp [h0]
+  exact lt_of_le_of_lt (Lebesgue_outer_measure.mono hsub) hf_integ
+
+private lemma ComplexSimpleFunction.im_absolutelyIntegrable {d:ℕ} {f: EuclideanSpace' d → ℂ}
+    {hf: ComplexSimpleFunction f} (hf_integ: hf.AbsolutelyIntegrable) :
+    hf.im.AbsolutelyIntegrable := by
+  rw [RealSimpleFunction.absolutelyIntegrable_iff]
+  rw [ComplexSimpleFunction.absolutelyIntegrable_iff] at hf_integ
+  have hsub : Support (Complex.im_fun f) ⊆ Support f := by
+    intro x hx
+    simp only [Support, Set.mem_ofPred_eq, Complex.im_fun] at hx ⊢
+    intro h0
+    apply hx
+    simp [h0]
+  exact lt_of_le_of_lt (Lebesgue_outer_measure.mono hsub) hf_integ
+
+private lemma Lebesgue_measure_union_lt_top {d:ℕ} {A B : Set (EuclideanSpace' d)}
+    (hA : Lebesgue_measure A < ⊤) (hB : Lebesgue_measure B < ⊤) :
+    Lebesgue_measure (A ∪ B) < ⊤ := by
+  let S : Fin 2 → Set (EuclideanSpace' d) := ![A, B]
+  have h_eq : A ∪ B = ⋃ i : Fin 2, S i := by
+    ext x
+    simp only [Set.mem_union, Set.mem_iUnion, S]
+    constructor
+    · intro h
+      cases h with
+      | inl ha => exact ⟨0, by simp [ha]⟩
+      | inr hb => exact ⟨1, by simp [hb]⟩
+    · intro ⟨i, hi⟩
+      fin_cases i
+      · left; exact hi
+      · right; exact hi
+  calc Lebesgue_measure (A ∪ B)
+      = Lebesgue_outer_measure (⋃ i : Fin 2, S i) := by rw [h_eq]; rfl
+    _ ≤ ∑ i : Fin 2, Lebesgue_outer_measure (S i) := Lebesgue_outer_measure.finite_union_le S
+    _ = Lebesgue_measure A + Lebesgue_measure B := by simp [Fin.sum_univ_two, S]; rfl
+    _ < ⊤ := EReal.add_lt_top (ne_of_lt hA) (ne_of_lt hB)
 
 lemma RealSimpleFunction.AbsolutelyIntegrable.add {d:ℕ} {f g: EuclideanSpace' d → ℝ} {hf: RealSimpleFunction f} {hg: RealSimpleFunction g} (hf_integ: hf.AbsolutelyIntegrable) (hg_integ: hg.AbsolutelyIntegrable) :
-  (hf.add hg).AbsolutelyIntegrable := by sorry
+  (hf.add hg).AbsolutelyIntegrable := by
+  -- [Exercise solution]
+  rw [RealSimpleFunction.absolutelyIntegrable_iff] at hf_integ hg_integ ⊢
+  have hsub : Support (f + g) ⊆ Support f ∪ Support g := by
+    intro x hx
+    simp only [Support, Set.mem_ofPred_eq, Pi.add_apply, Set.mem_union] at hx ⊢
+    by_contra h
+    push Not at h
+    exact hx (by simp [h.1, h.2])
+  exact lt_of_le_of_lt (Lebesgue_outer_measure.mono hsub) (Lebesgue_measure_union_lt_top hf_integ hg_integ)
 
 lemma ComplexSimpleFunction.AbsolutelyIntegrable.add {d:ℕ} {f g: EuclideanSpace' d → ℂ} {hf: ComplexSimpleFunction f} {hg: ComplexSimpleFunction g} (hf_integ: hf.AbsolutelyIntegrable) (hg_integ: hg.AbsolutelyIntegrable) :
-  (hf.add hg).AbsolutelyIntegrable := by sorry
+  (hf.add hg).AbsolutelyIntegrable := by
+  -- [Exercise solution]
+  rw [ComplexSimpleFunction.absolutelyIntegrable_iff] at hf_integ hg_integ ⊢
+  have hsub : Support (f + g) ⊆ Support f ∪ Support g := by
+    intro x hx
+    simp only [Support, Set.mem_ofPred_eq, Pi.add_apply, Set.mem_union] at hx ⊢
+    by_contra h
+    push Not at h
+    exact hx (by simp [h.1, h.2])
+  exact lt_of_le_of_lt (Lebesgue_outer_measure.mono hsub) (Lebesgue_measure_union_lt_top hf_integ hg_integ)
 
 lemma RealSimpleFunction.AbsolutelyIntegrable.smul {d:ℕ} {f: EuclideanSpace' d → ℝ} {hf: RealSimpleFunction f} (hf_integ: hf.AbsolutelyIntegrable) (a: ℝ) :
-  (hf.smul a).AbsolutelyIntegrable := by sorry
+  (hf.smul a).AbsolutelyIntegrable := by
+  -- [Exercise solution]
+  rw [RealSimpleFunction.absolutelyIntegrable_iff] at hf_integ ⊢
+  have hsub : Support (a • f) ⊆ Support f := by
+    intro x hx
+    simp only [Support, Set.mem_ofPred_eq, Pi.smul_apply, smul_eq_mul] at hx ⊢
+    intro hf0
+    apply hx
+    simp [hf0]
+  exact lt_of_le_of_lt (Lebesgue_outer_measure.mono hsub) hf_integ
 
 lemma ComplexSimpleFunction.AbsolutelyIntegrable.smul {d:ℕ} {f: EuclideanSpace' d → ℂ} {hf: ComplexSimpleFunction f} (hf_integ: hf.AbsolutelyIntegrable) (a: ℂ) :
-  (hf.smul a).AbsolutelyIntegrable := by sorry
+  (hf.smul a).AbsolutelyIntegrable := by
+  -- [Exercise solution]
+  rw [ComplexSimpleFunction.absolutelyIntegrable_iff] at hf_integ ⊢
+  have hsub : Support (a • f) ⊆ Support f := by
+    intro x hx
+    simp only [Support, Set.mem_ofPred_eq, Pi.smul_apply, smul_eq_mul] at hx ⊢
+    intro hf0
+    apply hx
+    simp [hf0]
+  exact lt_of_le_of_lt (Lebesgue_outer_measure.mono hsub) hf_integ
 
 lemma ComplexSimpleFunction.AbsolutelyIntegrable.conj {d:ℕ} {f: EuclideanSpace' d → ℂ} {hf: ComplexSimpleFunction f} (hf_integ: hf.AbsolutelyIntegrable) :
-  (hf.conj).AbsolutelyIntegrable := by sorry
+  (hf.conj).AbsolutelyIntegrable := by
+  -- [Exercise solution]
+  rw [ComplexSimpleFunction.absolutelyIntegrable_iff] at hf_integ ⊢
+  have hsub : Support (Complex.conj_fun f) ⊆ Support f := by
+    intro x hx
+    simp only [Support, Set.mem_ofPred_eq, Complex.conj_fun] at hx ⊢
+    intro hf0
+    apply hx
+    simp [hf0]
+  exact lt_of_le_of_lt (Lebesgue_outer_measure.mono hsub) hf_integ
 
 /-- Exercise 1.3.2 (i) ({lit}`*`-linearity, sum) -/
-lemma RealSimpleFunction.integ_add {d:ℕ} {f g: EuclideanSpace' d → ℝ} {hf: RealSimpleFunction f} {hg: RealSimpleFunction g} (hf_integ: hf.AbsolutelyIntegrable) (hg_integ: hg.AbsolutelyIntegrable) : (hf.add hg).integ = hf.integ + hg.integ := by sorry
+lemma RealSimpleFunction.integ_add {d:ℕ} {f g: EuclideanSpace' d → ℝ} {hf: RealSimpleFunction f} {hg: RealSimpleFunction g} (hf_integ: hf.AbsolutelyIntegrable) (hg_integ: hg.AbsolutelyIntegrable) : (hf.add hg).integ = hf.integ + hg.integ := by
+  -- [Exercise solution]
+  have hfg_integ := hf_integ.add hg_integ
+  have hfun_eq : EReal.pos_fun (f + g) + EReal.neg_fun f + EReal.neg_fun g =
+      EReal.neg_fun (f + g) + EReal.pos_fun f + EReal.pos_fun g := by
+    ext x
+    simp only [Pi.add_apply, EReal.pos_fun, EReal.neg_fun]
+    rw [← EReal.coe_add, ← EReal.coe_add, ← EReal.coe_add, ← EReal.coe_add]
+    congr 1
+    have hfg : max (f x + g x) 0 - max (-(f x + g x)) 0 = f x + g x := by
+      cases le_total (f x + g x) 0 with
+      | inl h => rw [max_eq_right h, max_eq_left (neg_nonneg.mpr h)]; ring
+      | inr h => rw [max_eq_left h, max_eq_right (neg_nonpos.mpr h)]; ring
+    have hf_eq : max (f x) 0 - max (-f x) 0 = f x := by
+      cases le_total (f x) 0 with
+      | inl h => rw [max_eq_right h, max_eq_left (neg_nonneg.mpr h)]; ring
+      | inr h => rw [max_eq_left h, max_eq_right (neg_nonpos.mpr h)]; ring
+    have hg_eq : max (g x) 0 - max (-g x) 0 = g x := by
+      cases le_total (g x) 0 with
+      | inl h => rw [max_eq_right h, max_eq_left (neg_nonneg.mpr h)]; ring
+      | inr h => rw [max_eq_left h, max_eq_right (neg_nonpos.mpr h)]; ring
+    linarith
+  have hlhs_usf := ((hf.add hg).pos.add hf.neg).add hg.neg
+  have hrhs_usf := ((hf.add hg).neg.add hf.pos).add hg.pos
+  have hint_eq : hlhs_usf.integ = hrhs_usf.integ := by
+    apply UnsignedSimpleFunction.integral_eq_integral_of_aeEqual hlhs_usf hrhs_usf
+    apply AlmostAlways.ofAlways
+    intro x
+    exact congr_fun hfun_eq x
+  rw [UnsignedSimpleFunction.integral_add ((hf.add hg).pos.add hf.neg) hg.neg,
+      UnsignedSimpleFunction.integral_add (hf.add hg).pos hf.neg,
+      UnsignedSimpleFunction.integral_add ((hf.add hg).neg.add hf.pos) hg.pos,
+      UnsignedSimpleFunction.integral_add (hf.add hg).neg hf.pos] at hint_eq
+  have h1 := EReal.eq_coe_toReal_of_nonneg_lt_top (hf.add hg).pos.integ_nonneg (pos_integ_lt_top hfg_integ)
+  have h2 := EReal.eq_coe_toReal_of_nonneg_lt_top hf.neg.integ_nonneg (neg_integ_lt_top hf_integ)
+  have h3 := EReal.eq_coe_toReal_of_nonneg_lt_top hg.neg.integ_nonneg (neg_integ_lt_top hg_integ)
+  have h4 := EReal.eq_coe_toReal_of_nonneg_lt_top (hf.add hg).neg.integ_nonneg (neg_integ_lt_top hfg_integ)
+  have h5 := EReal.eq_coe_toReal_of_nonneg_lt_top hf.pos.integ_nonneg (pos_integ_lt_top hf_integ)
+  have h6 := EReal.eq_coe_toReal_of_nonneg_lt_top hg.pos.integ_nonneg (pos_integ_lt_top hg_integ)
+  rw [h1, h2, h3, h4, h5, h6] at hint_eq
+  rw [← EReal.coe_add, ← EReal.coe_add, ← EReal.coe_add, ← EReal.coe_add] at hint_eq
+  have hreal := EReal.coe_eq_coe_iff.mp hint_eq
+  simp only [RealSimpleFunction.integ]
+  linarith
 
 lemma ComplexSimpleFunction.integ_add {d:ℕ} {f g: EuclideanSpace' d → ℂ} {hf: ComplexSimpleFunction f} {hg: ComplexSimpleFunction g} (hf_integ: hf.AbsolutelyIntegrable) (hg_integ: hg.AbsolutelyIntegrable) : (hf.add hg).integ = hf.integ + hg.integ := by
-  sorry
+  -- [Exercise solution]
+  have hre_eq : Complex.re_fun (f + g) = Complex.re_fun f + Complex.re_fun g := by
+    ext x; simp [Complex.re_fun]
+  have him_eq : Complex.im_fun (f + g) = Complex.im_fun f + Complex.im_fun g := by
+    ext x; simp [Complex.im_fun]
+  have hre_integ : (hf.add hg).re.integ = hf.re.integ + hg.re.integ := by
+    calc (hf.add hg).re.integ
+        = (hf.re.add hg.re).integ :=
+          RealSimpleFunction.integ_eq_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun hre_eq x))
+      _ = hf.re.integ + hg.re.integ :=
+          RealSimpleFunction.integ_add (re_absolutelyIntegrable hf_integ) (re_absolutelyIntegrable hg_integ)
+  have him_integ : (hf.add hg).im.integ = hf.im.integ + hg.im.integ := by
+    calc (hf.add hg).im.integ
+        = (hf.im.add hg.im).integ :=
+          RealSimpleFunction.integ_eq_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun him_eq x))
+      _ = hf.im.integ + hg.im.integ :=
+          RealSimpleFunction.integ_add (im_absolutelyIntegrable hf_integ) (im_absolutelyIntegrable hg_integ)
+  simp only [ComplexSimpleFunction.integ, hre_integ, him_integ]
+  push_cast
+  ring
 
 /-- Exercise 1.3.2 (i) ({lit}`*`-linearity, scalar multiple) -/
 lemma RealSimpleFunction.integ_smul {d:ℕ} {f: EuclideanSpace' d → ℝ} {hf: RealSimpleFunction f} (hf_integ: hf.AbsolutelyIntegrable) (a: ℝ) : (hf.smul a).integ = a * hf.integ := by
-  sorry
+  -- [Exercise solution]
+  have hpos_coe := EReal.eq_coe_toReal_of_nonneg_lt_top hf.pos.integ_nonneg (pos_integ_lt_top hf_integ)
+  have hneg_coe := EReal.eq_coe_toReal_of_nonneg_lt_top hf.neg.integ_nonneg (neg_integ_lt_top hf_integ)
+  by_cases ha : 0 ≤ a
+  · have ha_ereal : (a.toEReal) ≥ 0 := EReal.coe_nonneg.mpr ha
+    have hpos_eq : EReal.pos_fun (a • f) = a.toEReal • EReal.pos_fun f := by
+      ext x
+      simp only [EReal.pos_fun, Pi.smul_apply, smul_eq_mul]
+      rw [← EReal.coe_mul]
+      congr 1
+      by_cases hx : 0 ≤ f x
+      · simp [max_eq_left hx, max_eq_left (mul_nonneg ha hx)]
+      · have hx' : f x ≤ 0 := le_of_not_ge hx
+        simp [max_eq_right hx', max_eq_right (mul_nonpos_of_nonneg_of_nonpos ha hx')]
+    have hneg_eq : EReal.neg_fun (a • f) = a.toEReal • EReal.neg_fun f := by
+      ext x
+      simp only [EReal.neg_fun, Pi.smul_apply, smul_eq_mul]
+      rw [← EReal.coe_mul]
+      congr 1
+      by_cases hx : 0 ≤ f x
+      · simp [max_eq_right (neg_nonpos.mpr hx), max_eq_right (neg_nonpos.mpr (mul_nonneg ha hx))]
+      · have hx' : f x ≤ 0 := le_of_not_ge hx
+        have hneg_nn : 0 ≤ -f x := neg_nonneg.mpr hx'
+        have ha_neg : 0 ≤ -(a * f x) := neg_nonneg.mpr (mul_nonpos_of_nonneg_of_nonpos ha hx')
+        rw [max_eq_left ha_neg, max_eq_left hneg_nn]
+        ring
+    have hpos_int : (hf.smul a).pos.integ = a.toEReal * hf.pos.integ := by
+      calc (hf.smul a).pos.integ
+          = (hf.pos.smul ha_ereal).integ :=
+            UnsignedSimpleFunction.integral_eq_integral_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun hpos_eq x))
+        _ = a.toEReal * hf.pos.integ := UnsignedSimpleFunction.integral_smul hf.pos ha_ereal
+    have hneg_int : (hf.smul a).neg.integ = a.toEReal * hf.neg.integ := by
+      calc (hf.smul a).neg.integ
+          = (hf.neg.smul ha_ereal).integ :=
+            UnsignedSimpleFunction.integral_eq_integral_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun hneg_eq x))
+        _ = a.toEReal * hf.neg.integ := UnsignedSimpleFunction.integral_smul hf.neg ha_ereal
+    rw [hpos_coe] at hpos_int
+    rw [hneg_coe] at hneg_int
+    rw [← EReal.coe_mul] at hpos_int hneg_int
+    simp only [RealSimpleFunction.integ, hpos_int, hneg_int, EReal.toReal_coe]
+    ring
+  · have ha_neg : 0 ≤ -a := by linarith
+    have ha_ereal : ((-a).toEReal) ≥ 0 := EReal.coe_nonneg.mpr ha_neg
+    have hpos_eq : EReal.pos_fun (a • f) = (-a).toEReal • EReal.neg_fun f := by
+      ext x
+      simp only [EReal.pos_fun, EReal.neg_fun, Pi.smul_apply, smul_eq_mul]
+      rw [← EReal.coe_mul]
+      congr 1
+      by_cases hx : 0 ≤ f x
+      · have hmul : a * f x ≤ 0 := mul_nonpos_of_nonpos_of_nonneg (le_of_not_ge ha) hx
+        simp [max_eq_right hmul, max_eq_right (neg_nonpos.mpr hx)]
+      · have hx' : f x ≤ 0 := le_of_not_ge hx
+        have hmul : 0 ≤ a * f x := mul_nonneg_of_nonpos_of_nonpos (le_of_not_ge ha) hx'
+        rw [max_eq_left hmul, max_eq_left (neg_nonneg.mpr hx')]
+        ring
+    have hneg_eq : EReal.neg_fun (a • f) = (-a).toEReal • EReal.pos_fun f := by
+      ext x
+      simp only [EReal.neg_fun, EReal.pos_fun, Pi.smul_apply, smul_eq_mul]
+      rw [← EReal.coe_mul]
+      congr 1
+      by_cases hx : 0 ≤ f x
+      · have hmul : a * f x ≤ 0 := mul_nonpos_of_nonpos_of_nonneg (le_of_not_ge ha) hx
+        rw [max_eq_left (neg_nonneg.mpr hmul), max_eq_left hx]
+        ring
+      · have hx' : f x ≤ 0 := le_of_not_ge hx
+        have hmul : 0 ≤ a * f x := mul_nonneg_of_nonpos_of_nonpos (le_of_not_ge ha) hx'
+        simp [max_eq_right (neg_nonpos.mpr hmul), max_eq_right hx']
+    have hpos_int : (hf.smul a).pos.integ = (-a).toEReal * hf.neg.integ := by
+      calc (hf.smul a).pos.integ
+          = (hf.neg.smul ha_ereal).integ :=
+            UnsignedSimpleFunction.integral_eq_integral_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun hpos_eq x))
+        _ = (-a).toEReal * hf.neg.integ := UnsignedSimpleFunction.integral_smul hf.neg ha_ereal
+    have hneg_int : (hf.smul a).neg.integ = (-a).toEReal * hf.pos.integ := by
+      calc (hf.smul a).neg.integ
+          = (hf.pos.smul ha_ereal).integ :=
+            UnsignedSimpleFunction.integral_eq_integral_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun hneg_eq x))
+        _ = (-a).toEReal * hf.pos.integ := UnsignedSimpleFunction.integral_smul hf.pos ha_ereal
+    rw [hneg_coe] at hpos_int
+    rw [hpos_coe] at hneg_int
+    rw [← EReal.coe_mul] at hpos_int hneg_int
+    simp only [RealSimpleFunction.integ, hpos_int, hneg_int, EReal.toReal_coe]
+    ring
 
 lemma ComplexSimpleFunction.integ_smul {d:ℕ} {f: EuclideanSpace' d → ℂ} {hf: ComplexSimpleFunction f} (hf_integ: hf.AbsolutelyIntegrable) (a: ℂ) : (hf.smul a).integ = a * hf.integ := by
-  sorry
+  -- [Exercise solution]
+  have hre_eq : Complex.re_fun (a • f) = a.re • Complex.re_fun f + (-a.im) • Complex.im_fun f := by
+    ext x
+    simp only [Complex.re_fun, Complex.im_fun, Pi.smul_apply, Pi.add_apply, smul_eq_mul, Complex.mul_re]
+    ring
+  have him_eq : Complex.im_fun (a • f) = a.im • Complex.re_fun f + a.re • Complex.im_fun f := by
+    ext x
+    simp only [Complex.re_fun, Complex.im_fun, Pi.smul_apply, Pi.add_apply, smul_eq_mul, Complex.mul_im]
+    ring
+  have hre_int := re_absolutelyIntegrable hf_integ
+  have him_int := im_absolutelyIntegrable hf_integ
+  have hre_integ : (hf.smul a).re.integ = a.re * hf.re.integ - a.im * hf.im.integ := by
+    calc (hf.smul a).re.integ
+        = ((hf.re.smul a.re).add (hf.im.smul (-a.im))).integ :=
+          RealSimpleFunction.integ_eq_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun hre_eq x))
+      _ = (hf.re.smul a.re).integ + (hf.im.smul (-a.im)).integ :=
+          RealSimpleFunction.integ_add (hre_int.smul a.re) (him_int.smul (-a.im))
+      _ = a.re * hf.re.integ + (-a.im) * hf.im.integ := by
+          rw [RealSimpleFunction.integ_smul hre_int a.re, RealSimpleFunction.integ_smul him_int (-a.im)]
+      _ = a.re * hf.re.integ - a.im * hf.im.integ := by ring
+  have him_integ : (hf.smul a).im.integ = a.im * hf.re.integ + a.re * hf.im.integ := by
+    calc (hf.smul a).im.integ
+        = ((hf.re.smul a.im).add (hf.im.smul a.re)).integ :=
+          RealSimpleFunction.integ_eq_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun him_eq x))
+      _ = (hf.re.smul a.im).integ + (hf.im.smul a.re).integ :=
+          RealSimpleFunction.integ_add (hre_int.smul a.im) (him_int.smul a.re)
+      _ = a.im * hf.re.integ + a.re * hf.im.integ := by
+          rw [RealSimpleFunction.integ_smul hre_int a.im, RealSimpleFunction.integ_smul him_int a.re]
+  simp only [ComplexSimpleFunction.integ, hre_integ, him_integ]
+  conv_rhs => rw [← Complex.re_add_im a]
+  apply Complex.ext
+  · simp
+  · simp; ring
 
 /-- Exercise 1.3.2 (i) ({lit}`*`-linearity, conjugation) -/
 lemma ComplexSimpleFunction.integral_conj {d:ℕ} {f: EuclideanSpace' d → ℂ} {hf: ComplexSimpleFunction f} (hf_integ: hf.AbsolutelyIntegrable) : (hf.conj).integ = (starRingEnd ℂ) hf.integ := by
-  sorry
+  -- [Exercise solution]
+  have hre_eq : Complex.re_fun (Complex.conj_fun f) = Complex.re_fun f := by
+    ext x; simp [Complex.re_fun, Complex.conj_fun]
+  have him_eq : Complex.im_fun (Complex.conj_fun f) = (-1 : ℝ) • Complex.im_fun f := by
+    ext x; simp [Complex.im_fun, Complex.conj_fun]
+  have him_int := im_absolutelyIntegrable hf_integ
+  have hre_integ : (hf.conj).re.integ = hf.re.integ :=
+    RealSimpleFunction.integ_eq_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun hre_eq x))
+  have him_integ : (hf.conj).im.integ = -hf.im.integ := by
+    calc (hf.conj).im.integ
+        = (hf.im.smul (-1 : ℝ)).integ :=
+          RealSimpleFunction.integ_eq_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun him_eq x))
+      _ = (-1 : ℝ) * hf.im.integ := RealSimpleFunction.integ_smul him_int (-1)
+      _ = -hf.im.integ := by ring
+  simp only [ComplexSimpleFunction.integ, hre_integ, him_integ]
+  simp [map_add, map_mul, Complex.conj_I, Complex.conj_ofReal]
 
 /-- Exercise 1.3.2 (ii) (equivalence) -/
 lemma RealSimpleFunction.integral_eq_integral_of_aeEqual {d:ℕ} {f g: EuclideanSpace' d → ℝ} {hf: RealSimpleFunction f} {hg: RealSimpleFunction g} (hf_integ: hf.AbsolutelyIntegrable) (hg_integ: hg.AbsolutelyIntegrable) (h_ae: AlmostEverywhereEqual f g) : hf.integ = hg.integ := by
-  sorry
+  -- [Exercise solution]
+  let _ := hf_integ
+  let _ := hg_integ
+  exact RealSimpleFunction.integ_eq_of_aeEqual hf hg h_ae
 
 lemma ComplexSimpleFunction.integral_eq_integral_of_aeEqual {d:ℕ} {f g: EuclideanSpace' d → ℂ} {hf: ComplexSimpleFunction f} {hg: ComplexSimpleFunction g} (hf_integ: hf.AbsolutelyIntegrable) (hg_integ: hg.AbsolutelyIntegrable) (h_ae: AlmostEverywhereEqual f g) : hf.integ = hg.integ := by
-  sorry
+  -- [Exercise solution]
+  let _ := hf_integ
+  let _ := hg_integ
+  have hre_ae : AlmostEverywhereEqual (Complex.re_fun f) (Complex.re_fun g) :=
+    h_ae.mp (fun x hx => by simp [Complex.re_fun, hx])
+  have him_ae : AlmostEverywhereEqual (Complex.im_fun f) (Complex.im_fun g) :=
+    h_ae.mp (fun x hx => by simp [Complex.im_fun, hx])
+  have hre := RealSimpleFunction.integ_eq_of_aeEqual hf.re hg.re hre_ae
+  have him := RealSimpleFunction.integ_eq_of_aeEqual hf.im hg.im him_ae
+  simp only [ComplexSimpleFunction.integ, hre, him]
 
 /-- Exercise 1.3.2(iii) (Compatibility with Lebesgue measure, indicator) -/
 lemma RealSimpleFunction.indicator {d:ℕ} {E: Set (EuclideanSpace' d)} (hE: LebesgueMeasurable E) :
@@ -1337,7 +2222,49 @@ lemma ComplexSimpleFunction.indicator {d:ℕ} {E: Set (EuclideanSpace' d)} (hE: 
 
 /-- Exercise 1.3.2(iii) (Compatibility with Lebesgue measure, integral of an indicator) -/
 lemma RealSimpleFunction.integral_indicator {d:ℕ} {E: Set (EuclideanSpace' d)} (hE: LebesgueMeasurable E) (hfin: Lebesgue_measure E < ⊤): (RealSimpleFunction.indicator hE).integ = (Lebesgue_measure E).toReal := by
-  sorry
+  -- [Exercise solution]
+  let _ := hfin
+  have hpos_eq : EReal.pos_fun E.indicator' = Real.toEReal ∘ E.indicator' := by
+    ext x
+    simp only [EReal.pos_fun, Function.comp_apply]
+    by_cases hx : x ∈ E
+    · simp [Set.indicator'_of_mem hx]
+    · simp [Set.indicator'_of_notMem hx]
+  have hpos_int : ((RealSimpleFunction.indicator hE).pos).integ = Lebesgue_measure E := by
+    calc ((RealSimpleFunction.indicator hE).pos).integ
+        = (UnsignedSimpleFunction.indicator hE).integ :=
+          UnsignedSimpleFunction.integral_eq_integral_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun hpos_eq x))
+      _ = Lebesgue_measure E := UnsignedSimpleFunction.integral_indicator hE
+  have hneg_int : ((RealSimpleFunction.indicator hE).neg).integ = 0 := by
+    rw [UnsignedSimpleFunction.integral_eq_zero_iff]
+    apply AlmostAlways.ofAlways
+    intro x
+    simp only [EReal.neg_fun]
+    by_cases hx : x ∈ E
+    · simp [Set.indicator'_of_mem hx]
+    · simp [Set.indicator'_of_notMem hx]
+  simp only [RealSimpleFunction.integ, hpos_int, hneg_int, EReal.toReal_zero, sub_zero]
 
 lemma ComplexSimpleFunction.integral_indicator {d:ℕ} {E: Set (EuclideanSpace' d)} (hE: LebesgueMeasurable E) (hfin: Lebesgue_measure E < ⊤): (ComplexSimpleFunction.indicator hE).integ = (Lebesgue_measure E).toReal := by
-  sorry
+  -- [Exercise solution]
+  have hre_eq : Complex.re_fun (Complex.indicator E) = E.indicator' := by
+    ext x
+    simp [Complex.re_fun, Complex.indicator, Real.complex_fun]
+  have hre_int : ((ComplexSimpleFunction.indicator hE).re).integ = (Lebesgue_measure E).toReal := by
+    calc ((ComplexSimpleFunction.indicator hE).re).integ
+        = (RealSimpleFunction.indicator hE).integ :=
+          RealSimpleFunction.integ_eq_of_aeEqual _ _ (AlmostAlways.ofAlways (fun x => congr_fun hre_eq x))
+      _ = (Lebesgue_measure E).toReal := RealSimpleFunction.integral_indicator hE hfin
+  have him_pos : (((ComplexSimpleFunction.indicator hE).im).pos).integ = 0 := by
+    rw [UnsignedSimpleFunction.integral_eq_zero_iff]
+    apply AlmostAlways.ofAlways
+    intro x
+    simp [EReal.pos_fun, Complex.im_fun, Complex.indicator, Real.complex_fun]
+  have him_neg : (((ComplexSimpleFunction.indicator hE).im).neg).integ = 0 := by
+    rw [UnsignedSimpleFunction.integral_eq_zero_iff]
+    apply AlmostAlways.ofAlways
+    intro x
+    simp [EReal.neg_fun, Complex.im_fun, Complex.indicator, Real.complex_fun]
+  have him_int : ((ComplexSimpleFunction.indicator hE).im).integ = 0 := by
+    simp [RealSimpleFunction.integ, him_pos, him_neg]
+  simp [ComplexSimpleFunction.integ, hre_int, him_int]

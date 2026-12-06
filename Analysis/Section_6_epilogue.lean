@@ -71,7 +71,10 @@ theorem Chapter6.Sequence.lim_eq_CauSeq_lim (a:ℕ → ℝ) (ha: (a:Sequence).Is
 /-- Identification with {name}`limUnder` -/
 theorem Chapter6.Sequence.lim_eq_limUnder (a:ℕ → ℝ) (ha: (a:Sequence).Convergent) :
     Chapter6.lim (a:Sequence) = limUnder Filter.atTop a := by
-    sorry
+  -- [Exercise solution]
+  have h : (a:Sequence).TendsTo (Chapter6.lim (a:Sequence)) := lim_def ha
+  rw [tendsto_iff_Tendsto] at h
+  exact h.limUnder_eq.symm
 
 /-- Identification with {name}`Bornology.IsBounded` -/
 theorem Chapter6.Sequence.isBounded_iff_isBounded_range (a:ℕ → ℝ):
@@ -94,20 +97,102 @@ theorem Chapter6.Sequence.isBounded_iff_isBounded_range (a:ℕ → ℝ):
   positivity
 
 theorem Chapter6.Sequence.sup_eq_sSup (a:ℕ → ℝ):
-    (a:Sequence).sup = sSup (Set.range (fun n ↦ (a n:EReal))) := by sorry
+    (a:Sequence).sup = sSup (Set.range (fun n ↦ (a n:EReal))) := by
+  -- [Exercise solution]
+  rw [Sequence.sup]
+  congr 1
+  ext x
+  constructor
+  · rintro ⟨n, hn, rfl⟩
+    have hn0 : 0 ≤ n := by simpa using hn
+    lift n to ℕ using hn0
+    exact ⟨n, by simp⟩
+  · rintro ⟨n, rfl⟩
+    exact ⟨n, by simp, by simp⟩
 
 theorem Chapter6.Sequence.inf_eq_sInf (a:ℕ → ℝ):
-    (a:Sequence).inf = sInf (Set.range (fun n ↦ (a n:EReal))) := by sorry
+    (a:Sequence).inf = sInf (Set.range (fun n ↦ (a n:EReal))) := by
+  -- [Exercise solution]
+  rw [Sequence.inf]
+  congr 1
+  ext x
+  constructor
+  · rintro ⟨n, hn, rfl⟩
+    have hn0 : 0 ≤ n := by simpa using hn
+    lift n to ℕ using hn0
+    exact ⟨n, by simp⟩
+  · rintro ⟨n, rfl⟩
+    exact ⟨n, by simp, by simp⟩
 
 theorem Chapter6.Sequence.bddAbove_iff (a:ℕ → ℝ):
-    (a:Sequence).BddAbove ↔ _root_.BddAbove (Set.range a) := by sorry
+    (a:Sequence).BddAbove ↔ _root_.BddAbove (Set.range a) := by
+  -- [Exercise solution]
+  constructor
+  · rintro ⟨M, hM⟩
+    refine ⟨M, ?_⟩
+    rintro x ⟨n, rfl⟩
+    have hn : (n : ℤ) ≥ (a : Sequence).m := by simp
+    simpa using hM n hn
+  · rintro ⟨M, hM⟩
+    refine ⟨M, ?_⟩
+    intro n hn
+    have hn0 : 0 ≤ n := by simpa using hn
+    lift n to ℕ using hn0
+    rw [Sequence.eval_coe]
+    exact hM ⟨n, rfl⟩
 
 theorem Chapter6.Sequence.bddBelow_iff (a:ℕ → ℝ):
-    (a:Sequence).BddBelow ↔ _root_.BddBelow (Set.range a) := by sorry
+    (a:Sequence).BddBelow ↔ _root_.BddBelow (Set.range a) := by
+  -- [Exercise solution]
+  constructor
+  · rintro ⟨M, hM⟩
+    refine ⟨M, ?_⟩
+    rintro x ⟨n, rfl⟩
+    have hn : (n : ℤ) ≥ (a : Sequence).m := by simp
+    simpa using hM n hn
+  · rintro ⟨M, hM⟩
+    refine ⟨M, ?_⟩
+    intro n hn
+    have hn0 : 0 ≤ n := by simpa using hn
+    lift n to ℕ using hn0
+    rw [Sequence.eval_coe]
+    exact hM ⟨n, rfl⟩
 
-theorem Chapter6.Sequence.Monotone_iff (a:ℕ → ℝ): (a:Sequence).IsMonotone ↔ Monotone a := by sorry
+theorem Chapter6.Sequence.Monotone_iff (a:ℕ → ℝ): (a:Sequence).IsMonotone ↔ Monotone a := by
+  -- [Exercise solution]
+  constructor
+  · intro h
+    apply monotone_nat_of_le_succ
+    intro n
+    have hn : (n : ℤ) ≥ (a : Sequence).m := by simp
+    have hstep := h n hn
+    have h1 : (n : ℤ) + 1 = ((n + 1 : ℕ) : ℤ) := by omega
+    rw [h1, Sequence.eval_coe, Sequence.eval_coe] at hstep
+    exact hstep
+  · intro h n hn
+    have hn0 : 0 ≤ n := by simpa using hn
+    lift n to ℕ using hn0
+    have h1 : (n : ℤ) + 1 = ((n + 1 : ℕ) : ℤ) := by omega
+    rw [h1, Sequence.eval_coe, Sequence.eval_coe]
+    exact h (Nat.le_succ n)
 
-theorem Chapter6.Sequence.Antitone_iff (a:ℕ → ℝ): (a:Sequence).IsAntitone ↔ Antitone a := by sorry
+theorem Chapter6.Sequence.Antitone_iff (a:ℕ → ℝ): (a:Sequence).IsAntitone ↔ Antitone a := by
+  -- [Exercise solution]
+  constructor
+  · intro h
+    apply antitone_nat_of_succ_le
+    intro n
+    have hn : (n : ℤ) ≥ (a : Sequence).m := by simp
+    have hstep := h n hn
+    have h1 : (n : ℤ) + 1 = ((n + 1 : ℕ) : ℤ) := by omega
+    rw [h1, Sequence.eval_coe, Sequence.eval_coe] at hstep
+    exact hstep
+  · intro h n hn
+    have hn0 : 0 ≤ n := by simpa using hn
+    lift n to ℕ using hn0
+    have h1 : (n : ℤ) + 1 = ((n + 1 : ℕ) : ℤ) := by omega
+    rw [h1, Sequence.eval_coe, Sequence.eval_coe]
+    exact h (Nat.le_succ n)
 
 /-- Identification with {name}`MapClusterPt` -/
 theorem Chapter6.Sequence.limit_point_iff (a:ℕ → ℝ) (L:ℝ) :
@@ -128,15 +213,70 @@ theorem Chapter6.Sequence.limit_point_iff (a:ℕ → ℝ) (L:ℝ) :
 /-- Identification with {name}`Filter.limsup` -/
 theorem Chapter6.Sequence.limsup_eq (a:ℕ → ℝ) :
     (a:Sequence).limsup = atTop.limsup (fun n ↦ (a n:EReal)) := by
+  -- [Exercise solution]
   simp_rw [Filter.limsup_eq, eventually_atTop]
-  sorry
+  apply le_antisymm
+  · apply le_sInf
+    rintro c ⟨N, hN⟩
+    have hle : (a:Sequence).limsup ≤ (a:Sequence).upperseq N := by
+      apply sInf_le
+      exact ⟨N, by simp, rfl⟩
+    refine le_trans hle ?_
+    apply Sequence.sup_le_upper
+    intro n hn
+    have hnN : (N : ℤ) ≤ n := by simpa using hn
+    have hn0 : 0 ≤ n := by omega
+    lift n to ℕ using hn0
+    rw [Sequence.from_eval _ hnN, Sequence.eval_coe]
+    exact hN n (by omega)
+  · apply le_sInf
+    rintro x ⟨N, hN, rfl⟩
+    have hN0 : 0 ≤ N := by simpa using hN
+    lift N to ℕ using hN0
+    apply sInf_le
+    refine ⟨N, fun n hn ↦ ?_⟩
+    have hnN : (N : ℤ) ≤ n := by exact_mod_cast hn
+    have hm : ((a:Sequence).from N).m ≤ n := by simp [hnN]
+    have hsup := Sequence.le_sup hm
+    rwa [Sequence.from_eval _ hnN, Sequence.eval_coe] at hsup
 
 /-- Identification with {name}`Filter.liminf` -/
 theorem Chapter6.Sequence.liminf_eq (a:ℕ → ℝ) :
     (a:Sequence).liminf = atTop.liminf (fun n ↦ (a n:EReal)) := by
+  -- [Exercise solution]
   simp_rw [Filter.liminf_eq, eventually_atTop]
-  sorry
+  apply le_antisymm
+  · apply sSup_le
+    rintro x ⟨N, hN, rfl⟩
+    have hN0 : 0 ≤ N := by simpa using hN
+    lift N to ℕ using hN0
+    apply le_sSup
+    refine ⟨N, fun n hn ↦ ?_⟩
+    have hnN : (N : ℤ) ≤ n := by exact_mod_cast hn
+    have hm : ((a:Sequence).from N).m ≤ n := by simp [hnN]
+    have hinf := Sequence.ge_inf hm
+    rwa [Sequence.from_eval _ hnN, Sequence.eval_coe] at hinf
+  · apply sSup_le
+    rintro c ⟨N, hN⟩
+    have hge : (a:Sequence).lowerseq N ≤ (a:Sequence).liminf := by
+      apply le_sSup
+      exact ⟨N, by simp, rfl⟩
+    refine le_trans ?_ hge
+    apply Sequence.inf_ge_lower
+    intro n hn
+    have hnN : (N : ℤ) ≤ n := by simpa using hn
+    have hn0 : 0 ≤ n := by omega
+    lift n to ℕ using hn0
+    rw [Sequence.from_eval _ hnN, Sequence.eval_coe]
+    exact hN n (by omega)
 
 /-- Identification of {name}`Chapter6.Real.rpow` and Mathlib exponentiation -/
 theorem Chapter6.Real.rpow_eq_rpow {x:ℝ} (hx: x > 0) (α:ℝ) : rpow x α = x^α := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨q, hq⟩ := eq_lim_of_rat α
+  have hrpow := ratPow_tendsto_rpow hx hq
+  rw [Chapter6.Sequence.tendsto_iff_Tendsto] at hq hrpow
+  have hmath : atTop.Tendsto (fun n ↦ x ^ (q n : ℝ)) (nhds (x ^ α)) := by
+    simp_rw [Real.rpow_def_of_pos hx]
+    exact (Real.continuous_exp.tendsto (Real.log x * α)).comp (tendsto_const_nhds.mul hq)
+  exact tendsto_nhds_unique hrpow hmath

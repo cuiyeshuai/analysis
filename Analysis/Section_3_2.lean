@@ -67,7 +67,11 @@ theorem SetTheory.Set.axiom_of_regularity {A:Set} (h: A ≠ ∅) :
 -/
 theorem SetTheory.Set.emptyset_exists (h: axiom_of_universal_specification):
     ∃ (X:Set), ∀ x, x ∉ X := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨X, hX⟩ := h (fun _ ↦ False)
+  use X
+  intro x hx
+  exact (hX x).mp hx
 
 /--
   Exercise 3.2.1.  The spirit of the exercise is to establish these results without using either
@@ -75,7 +79,9 @@ theorem SetTheory.Set.emptyset_exists (h: axiom_of_universal_specification):
 -/
 theorem SetTheory.Set.singleton_exists (h: axiom_of_universal_specification) (x:Object):
     ∃ (X:Set), ∀ y, y ∈ X ↔ y = x := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨X, hX⟩ := h (fun y ↦ y = x)
+  exact ⟨X, hX⟩
 
 /--
   Exercise 3.2.1.  The spirit of the exercise is to establish these results without using either
@@ -83,7 +89,9 @@ theorem SetTheory.Set.singleton_exists (h: axiom_of_universal_specification) (x:
 -/
 theorem SetTheory.Set.pair_exists (h: axiom_of_universal_specification) (x₁ x₂:Object):
     ∃ (X:Set), ∀ y, y ∈ X ↔ y = x₁ ∨ y = x₂ := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨X, hX⟩ := h (fun y ↦ y = x₁ ∨ y = x₂)
+  exact ⟨X, hX⟩
 
 /--
   Exercise 3.2.1. The spirit of the exercise is to establish these results without using either
@@ -91,7 +99,9 @@ theorem SetTheory.Set.pair_exists (h: axiom_of_universal_specification) (x₁ x�
 -/
 theorem SetTheory.Set.union_exists (h: axiom_of_universal_specification) (A B:Set):
     ∃ (Z:Set), ∀ z, z ∈ Z ↔ z ∈ A ∨ z ∈ B := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨Z, hZ⟩ := h (fun z ↦ z ∈ A ∨ z ∈ B)
+  exact ⟨Z, hZ⟩
 
 /--
   Exercise 3.2.1. The spirit of the exercise is to establish these results without using either
@@ -99,7 +109,9 @@ theorem SetTheory.Set.union_exists (h: axiom_of_universal_specification) (A B:Se
 -/
 theorem SetTheory.Set.specify_exists (h: axiom_of_universal_specification) (A:Set) (P: A → Prop):
     ∃ (Z:Set), ∀ z, z ∈ Z ↔ ∃ h : z ∈ A, P ⟨ z, h ⟩ := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨Z, hZ⟩ := h (fun z ↦ ∃ hz : z ∈ A, P ⟨z, hz⟩)
+  exact ⟨Z, hZ⟩
 
 /--
   Exercise 3.2.1. The spirit of the exercise is to establish these results without using either
@@ -108,20 +120,73 @@ theorem SetTheory.Set.specify_exists (h: axiom_of_universal_specification) (A:Se
 theorem SetTheory.Set.replace_exists (h: axiom_of_universal_specification) (A:Set)
   (P: A → Object → Prop) (hP: ∀ x y y', P x y ∧ P x y' → y = y') :
     ∃ (Z:Set), ∀ y, y ∈ Z ↔ ∃ a : A, P a y := by
-  sorry
+  -- [Exercise solution]
+  let _ := hP
+  obtain ⟨Z, hZ⟩ := h (fun y ↦ ∃ a : A, P a y)
+  exact ⟨Z, hZ⟩
 
 /-- Exercise 3.2.2 (no set contains itself) -/
-theorem SetTheory.Set.not_mem_self (A:Set) : (A:Object) ∉ A := by sorry
+theorem SetTheory.Set.not_mem_self (A:Set) : (A:Object) ∉ A := by
+  -- [Exercise solution]
+  have hne : ({(A:Object)}:Set) ≠ ∅ :=
+    nonempty_of_inhabited ((mem_singleton (A:Object) (A:Object)).mpr rfl)
+  obtain ⟨x, hx⟩ := axiom_of_regularity hne
+  have hx_eq : x.val = (A:Object) := (mem_singleton x.val (A:Object)).mp x.property
+  have hdisj : Disjoint A ({(A:Object)}:Set) := hx A hx_eq
+  rw [disjoint_iff, eq_empty_iff_forall_notMem] at hdisj
+  intro hmem
+  apply hdisj (A:Object)
+  rw [mem_inter]
+  exact ⟨hmem, (mem_singleton (A:Object) (A:Object)).mpr rfl⟩
 
 /-- Exercise 3.2.2 (no two sets contain each other) -/
-theorem SetTheory.Set.not_mem_mem (A B:Set) : (A:Object) ∉ B ∨ (B:Object) ∉ A := by sorry
+theorem SetTheory.Set.not_mem_mem (A B:Set) : (A:Object) ∉ B ∨ (B:Object) ∉ A := by
+  -- [Exercise solution]
+  have hne : ({(A:Object), (B:Object)}:Set) ≠ ∅ :=
+    nonempty_of_inhabited ((mem_pair (A:Object) (A:Object) (B:Object)).mpr (Or.inl rfl))
+  obtain ⟨x, hx⟩ := axiom_of_regularity hne
+  have hx_mem : x.val = (A:Object) ∨ x.val = (B:Object) :=
+    (mem_pair x.val (A:Object) (B:Object)).mp x.property
+  have mem_disjoint : ∀ {X Y : Set},
+      x.val = (X:Object) → (Y:Object) ∈ ({(A:Object), (B:Object)}:Set) → (Y:Object) ∉ X := by
+    intro X Y hX hY hYX
+    have hdisj : Disjoint X ({(A:Object), (B:Object)}:Set) := hx X hX
+    rw [disjoint_iff, eq_empty_iff_forall_notMem] at hdisj
+    apply hdisj (Y:Object)
+    rw [mem_inter]
+    exact ⟨hYX, hY⟩
+  rcases hx_mem with hA | hB
+  . right
+    exact mem_disjoint hA ((mem_pair (B:Object) (A:Object) (B:Object)).mpr (Or.inr rfl))
+  . left
+    exact mem_disjoint hB ((mem_pair (A:Object) (A:Object) (B:Object)).mpr (Or.inl rfl))
 
 /-- Exercise 3.2.3 (universal specification) -/
 theorem SetTheory.Set.univ_iff : axiom_of_universal_specification ↔
-  ∃ (U:Set), ∀ x, x ∈ U := by sorry
+  ∃ (U:Set), ∀ x, x ∈ U := by
+  -- [Exercise solution]
+  constructor
+  . intro h
+    obtain ⟨U, hU⟩ := h (fun _ ↦ True)
+    use U
+    intro x
+    exact (hU x).mpr trivial
+  . intro ⟨U, hU⟩ P
+    use U.specify (fun x ↦ P x.val)
+    intro x
+    rw [specification_axiom'']
+    constructor
+    . intro ⟨_, hP⟩
+      exact hP
+    . intro hP
+      exact ⟨hU x, hP⟩
 
 /-- Exercise 3.2.3 (there is no universal set) -/
-theorem SetTheory.Set.no_univ : ¬ ∃ (U:Set), ∀ (x:Object), x ∈ U := by sorry
+theorem SetTheory.Set.no_univ : ¬ ∃ (U:Set), ∀ (x:Object), x ∈ U := by
+  -- [Exercise solution]
+  intro h
+  apply Russells_paradox
+  exact univ_iff.mpr h
 
 
 end Chapter3

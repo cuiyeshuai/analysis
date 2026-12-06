@@ -1826,13 +1826,401 @@ theorem UnsignedMeasurable.add {d:ℕ} {f g: EuclideanSpace' d → EReal} (hf: U
 def UniformConvergesTo {X:Type*} (f: ℕ → X → EReal) (g: X → EReal) : Prop := ∀ ε:NNReal, ε > 0 → ∃ N:ℕ, ∀ n ≥ N, ∀ x, f n x > g x - ε ∧ f n x < g x + ε
 
 /-- Exercise 1.3.4 -/
-theorem UnsignedMeasurable.bounded_iff {d:ℕ} {f: EuclideanSpace' d → EReal} (hf: Unsigned f) : UnsignedMeasurable f ∧ EReal.BoundedFunction f ↔ ∃ g : ℕ → EuclideanSpace' d → EReal, (∀ n, UnsignedSimpleFunction (g n) ∧ EReal.BoundedFunction (g n)) ∧ UniformConvergesTo g f := by sorry
+theorem UnsignedMeasurable.bounded_iff {d:ℕ} {f: EuclideanSpace' d → EReal} (hf: Unsigned f) : UnsignedMeasurable f ∧ EReal.BoundedFunction f ↔ ∃ g : ℕ → EuclideanSpace' d → EReal, (∀ n, UnsignedSimpleFunction (g n) ∧ EReal.BoundedFunction (g n)) ∧ UniformConvergesTo g f := by
+  -- [Exercise solution]
+  constructor
+  · rintro ⟨hf_meas, M, hM⟩
+    have hge : ∀ t : EReal, LebesgueMeasurable {x | f x ≥ t} :=
+      ((UnsignedMeasurable.TFAE hf).out 1 6).mp hf_meas
+    have hlt : ∀ t : EReal, LebesgueMeasurable {x | f x < t} :=
+      ((UnsignedMeasurable.TFAE hf).out 1 7).mp hf_meas
+    have hf_fin : ∀ x, f x ≠ ⊤ ∧ f x ≠ ⊥ ∧ (f x).toReal ≤ M := by
+      intro x
+      have hx_nonneg : 0 ≤ f x := hf x
+      have hx_ne_bot : f x ≠ ⊥ := ne_of_gt (lt_of_lt_of_le EReal.bot_lt_zero hx_nonneg)
+      have hx_abs := hM x
+      induction hfx : f x using EReal.rec with
+      | bot => exact absurd hfx hx_ne_bot
+      | top =>
+        rw [hfx] at hx_abs
+        exact absurd hx_abs (not_le.mpr (by simp))
+      | coe r =>
+        rw [hfx, EReal.abs_def] at hx_abs
+        have hr_nonneg : 0 ≤ r := by
+          rw [hfx] at hx_nonneg
+          exact EReal.coe_nonneg.mp hx_nonneg
+        have hr_le : r ≤ M := by
+          rw [abs_of_nonneg hr_nonneg, ← ENNReal.ofReal_coe_nnreal] at hx_abs
+          exact (ENNReal.ofReal_le_ofReal_iff (NNReal.coe_nonneg M)).mp hx_abs
+        exact ⟨EReal.coe_ne_top r, EReal.coe_ne_bot r, by simp [hr_le]⟩
+    let g : ℕ → EuclideanSpace' d → EReal :=
+      fun n x => Real.toEReal (((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n)
+    refine ⟨g, fun n => ⟨?_, ?_⟩, ?_⟩
+    · let K : ℕ := ⌊(M : ℝ) * (2 : ℝ) ^ n⌋₊ + 1
+      let c : Fin K → EReal := fun k => Real.toEReal (((k.val : ℕ) : ℝ) / (2 : ℝ) ^ n)
+      let E : Fin K → Set (EuclideanSpace' d) := fun k =>
+        {x | f x ≥ Real.toEReal (((k.val : ℕ) : ℝ) / (2 : ℝ) ^ n)} ∩
+        {x | f x < Real.toEReal (((k.val + 1 : ℕ) : ℝ) / (2 : ℝ) ^ n)}
+      refine ⟨K, c, E, fun k => ⟨(hge _).inter (hlt _), ?_⟩, ?_⟩
+      · exact EReal.coe_nonneg.mpr (div_nonneg (Nat.cast_nonneg _) (pow_nonneg (by norm_num) n))
+      · ext x
+        simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, g]
+        have h2n_pos : (0 : ℝ) < (2 : ℝ) ^ n := pow_pos (by norm_num) n
+        have hfx_eq : f x = ((f x).toReal : EReal) :=
+          (EReal.coe_toReal (hf_fin x).1 (hf_fin x).2.1).symm
+        have hfx_nonneg : 0 ≤ (f x).toReal := EReal.toReal_nonneg (hf x)
+        let k₀ : ℕ := ⌊(f x).toReal * (2 : ℝ) ^ n⌋₊
+        have hk₀_lt : k₀ < K := by
+          have hle : (f x).toReal * (2 : ℝ) ^ n ≤ (M : ℝ) * (2 : ℝ) ^ n :=
+            mul_le_mul_of_nonneg_right (hf_fin x).2.2 (le_of_lt h2n_pos)
+          have hfloor_le : k₀ ≤ ⌊(M : ℝ) * (2 : ℝ) ^ n⌋₊ := Nat.floor_mono hle
+          omega
+        let i₀ : Fin K := ⟨k₀, hk₀_lt⟩
+        have hxi₀ : x ∈ E i₀ := by
+          simp only [E, Set.mem_inter_iff, Set.mem_ofPred_eq, i₀]
+          constructor
+          · rw [hfx_eq]
+            change Real.toEReal (((k₀ : ℕ) : ℝ) / (2 : ℝ) ^ n) ≤ Real.toEReal (f x).toReal
+            rw [EReal.coe_le_coe_iff, div_le_iff₀ h2n_pos]
+            exact Nat.floor_le (mul_nonneg hfx_nonneg (le_of_lt h2n_pos))
+          · rw [hfx_eq, EReal.coe_lt_coe_iff, lt_div_iff₀ h2n_pos, Nat.cast_add_one]
+            exact Nat.lt_floor_add_one ((f x).toReal * (2 : ℝ) ^ n)
+        rw [Finset.sum_eq_single i₀]
+        · rw [EReal.indicator_of_mem hxi₀, mul_one]
+        · intro j _ hj_ne
+          have hxj : x ∉ E j := by
+            intro hmem
+            simp only [E, Set.mem_inter_iff, Set.mem_ofPred_eq] at hmem
+            have hj1 : (j.val : ℝ) ≤ (f x).toReal * (2 : ℝ) ^ n := by
+              rw [hfx_eq] at hmem
+              have h1 := EReal.coe_le_coe_iff.mp hmem.1
+              rwa [div_le_iff₀ h2n_pos] at h1
+            have hj2 : (f x).toReal * (2 : ℝ) ^ n < (j.val : ℝ) + 1 := by
+              rw [hfx_eq] at hmem
+              have h2 := EReal.coe_lt_coe_iff.mp hmem.2
+              rwa [lt_div_iff₀ h2n_pos, Nat.cast_add_one] at h2
+            have hfloor_eq : k₀ = j.val :=
+              (Nat.floor_eq_iff (mul_nonneg hfx_nonneg (le_of_lt h2n_pos))).mpr ⟨hj1, hj2⟩
+            exact hj_ne (Fin.ext hfloor_eq.symm)
+          rw [EReal.indicator_of_notMem hxj, mul_zero]
+        · intro hmem
+          exact absurd (Finset.mem_univ i₀) hmem
+    · refine ⟨M, fun x => ?_⟩
+      have h2n_pos : (0 : ℝ) < (2 : ℝ) ^ n := pow_pos (by norm_num) n
+      have hfx_nonneg : 0 ≤ (f x).toReal := EReal.toReal_nonneg (hf x)
+      have hg_nonneg : 0 ≤ ((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n :=
+        div_nonneg (Nat.cast_nonneg _) (le_of_lt h2n_pos)
+      have hg_le : ((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n ≤ M := by
+        calc ((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n
+            ≤ ((f x).toReal * (2 : ℝ) ^ n) / (2 : ℝ) ^ n :=
+              div_le_div_of_nonneg_right (Nat.floor_le (mul_nonneg hfx_nonneg (le_of_lt h2n_pos)))
+                (le_of_lt h2n_pos)
+          _ = (f x).toReal := by field_simp
+          _ ≤ M := (hf_fin x).2.2
+      change (Real.toEReal (((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n)).abs ≤ M
+      rw [EReal.abs_def, abs_of_nonneg hg_nonneg, ← ENNReal.ofReal_coe_nnreal]
+      exact ENNReal.ofReal_le_ofReal hg_le
+    · intro ε hε
+      have htend : Filter.Tendsto (fun n : ℕ => ((1 : ℝ) / 2) ^ n) Filter.atTop (nhds 0) :=
+        tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)
+      obtain ⟨N, hN⟩ := Metric.tendsto_atTop.mp htend (ε : ℝ) hε
+      refine ⟨N, fun n hn x => ?_⟩
+      have h2n_pos : (0 : ℝ) < (2 : ℝ) ^ n := pow_pos (by norm_num) n
+      have hpow_lt : (1 : ℝ) / (2 : ℝ) ^ n < ε := by
+        have h1 := hN n hn
+        rw [Real.dist_eq, sub_zero, abs_of_pos (pow_pos (by norm_num : (0 : ℝ) < 1 / 2) n)] at h1
+        rwa [one_div_pow] at h1
+      have hfx_eq : f x = ((f x).toReal : EReal) :=
+        (EReal.coe_toReal (hf_fin x).1 (hf_fin x).2.1).symm
+      have hfx_nonneg : 0 ≤ (f x).toReal := EReal.toReal_nonneg (hf x)
+      have h_lower : (f x).toReal - ε < ((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n := by
+        have h1 : (f x).toReal * (2 : ℝ) ^ n - 1 < (⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℝ) :=
+          Nat.sub_one_lt_floor _
+        have h2 : (f x).toReal - 1 / (2 : ℝ) ^ n <
+            ((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n := by
+          rw [show (f x).toReal - 1 / (2 : ℝ) ^ n = ((f x).toReal * (2 : ℝ) ^ n - 1) / (2 : ℝ) ^ n by
+            field_simp]
+          exact div_lt_div_of_pos_right h1 h2n_pos
+        linarith
+      have h_upper : ((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n < (f x).toReal + ε := by
+        have h1 : ((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n ≤ (f x).toReal := by
+          rw [div_le_iff₀ h2n_pos]
+          exact Nat.floor_le (mul_nonneg hfx_nonneg (le_of_lt h2n_pos))
+        have hε_pos : (0 : ℝ) < ε := hε
+        linarith
+      constructor
+      · rw [hfx_eq]
+        change (((f x).toReal : EReal) - ((ε : ℝ) : EReal)) <
+          Real.toEReal (((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n)
+        rw [← EReal.coe_sub]
+        exact EReal.coe_lt_coe_iff.mpr h_lower
+      · rw [hfx_eq]
+        change Real.toEReal (((⌊(f x).toReal * (2 : ℝ) ^ n⌋₊ : ℕ) : ℝ) / (2 : ℝ) ^ n) <
+          (((f x).toReal : EReal) + ((ε : ℝ) : EReal))
+        rw [← EReal.coe_add]
+        exact EReal.coe_lt_coe_iff.mpr h_upper
+  · rintro ⟨g, hg_props, hg_unif⟩
+    obtain ⟨N₀, hN₀⟩ := hg_unif 1 one_pos
+    obtain ⟨M₀, hM₀⟩ := (hg_props N₀).2
+    have hf_fin : ∀ x, f x ≠ ⊤ ∧ f x ≠ ⊥ ∧ (f x).toReal ≤ (M₀ : ℝ) + 1 := by
+      intro x
+      have hx_nonneg : 0 ≤ f x := hf x
+      have hx_ne_bot : f x ≠ ⊥ := ne_of_gt (lt_of_lt_of_le EReal.bot_lt_zero hx_nonneg)
+      have h_unif := (hN₀ N₀ le_rfl x).1
+      have hx_ne_top : f x ≠ ⊤ := by
+        intro htop
+        rw [htop] at h_unif
+        change (⊤ : EReal) - ((1 : ℝ) : EReal) < g N₀ x at h_unif
+        rw [EReal.top_sub_coe] at h_unif
+        exact not_top_lt h_unif
+      have hg_nonneg : 0 ≤ g N₀ x := (hg_props N₀).1.unsigned x
+      have hg_abs := hM₀ x
+      have hg_fin : g N₀ x ≠ ⊤ ∧ g N₀ x ≠ ⊥ ∧ (g N₀ x).toReal ≤ M₀ := by
+        have hgb : g N₀ x ≠ ⊥ := ne_of_gt (lt_of_lt_of_le EReal.bot_lt_zero hg_nonneg)
+        induction hg_eq : g N₀ x using EReal.rec with
+        | bot => exact absurd hg_eq hgb
+        | top =>
+          rw [hg_eq] at hg_abs
+          exact absurd hg_abs (not_le.mpr (by simp))
+        | coe r =>
+          rw [hg_eq, EReal.abs_def] at hg_abs
+          have hr_nonneg : 0 ≤ r := by rw [hg_eq] at hg_nonneg; exact EReal.coe_nonneg.mp hg_nonneg
+          have hr_le : r ≤ M₀ := by
+            rw [abs_of_nonneg hr_nonneg, ← ENNReal.ofReal_coe_nnreal] at hg_abs
+            exact (ENNReal.ofReal_le_ofReal_iff (NNReal.coe_nonneg M₀)).mp hg_abs
+          exact ⟨EReal.coe_ne_top r, EReal.coe_ne_bot r, by simp [hr_le]⟩
+      have hfx_eq : f x = ((f x).toReal : EReal) := (EReal.coe_toReal hx_ne_top hx_ne_bot).symm
+      have hg_eq : g N₀ x = ((g N₀ x).toReal : EReal) := (EReal.coe_toReal hg_fin.1 hg_fin.2.1).symm
+      rw [hfx_eq, hg_eq] at h_unif
+      change (((f x).toReal : EReal) - ((1 : ℝ) : EReal)) < ((g N₀ x).toReal : EReal) at h_unif
+      rw [← EReal.coe_sub, EReal.coe_lt_coe_iff] at h_unif
+      exact ⟨hx_ne_top, hx_ne_bot, by linarith [hg_fin.2.2]⟩
+    refine ⟨⟨hf, g, fun n => (hg_props n).1, fun x => ?_⟩, ⟨M₀ + 1, fun x => ?_⟩⟩
+    · have hfx_eq : f x = ((f x).toReal : EReal) :=
+        (EReal.coe_toReal (hf_fin x).1 (hf_fin x).2.1).symm
+      rw [hfx_eq, tendsto_order]
+      constructor
+      · intro b hb
+        induction b using EReal.rec with
+        | bot =>
+          exact Filter.Eventually.of_forall fun n =>
+            lt_of_lt_of_le EReal.bot_lt_zero ((hg_props n).1.unsigned x)
+        | top => exact absurd hb (not_lt_of_ge le_top)
+        | coe b' =>
+          have hb' : b' < (f x).toReal := EReal.coe_lt_coe_iff.mp hb
+          let ε : NNReal := ⟨(f x).toReal - b', by linarith⟩
+          have hε : 0 < ε := by change 0 < (f x).toReal - b'; linarith
+          obtain ⟨N, hN⟩ := hg_unif ε hε
+          rw [Filter.eventually_atTop]
+          refine ⟨N, fun n hn => ?_⟩
+          have h1 := (hN n hn x).1
+          rw [hfx_eq] at h1
+          have h_sub : ((f x).toReal : EReal) - (ε : EReal) = (b' : EReal) := by
+            change ((f x).toReal : EReal) - ((ε : ℝ) : EReal) = (b' : EReal)
+            rw [← EReal.coe_sub]
+            congr 1
+            change (f x).toReal - ((f x).toReal - b') = b'
+            ring
+          rwa [h_sub] at h1
+      · intro c hc
+        induction c using EReal.rec with
+        | bot => exact absurd hc (not_lt_bot)
+        | top =>
+          refine Filter.Eventually.of_forall fun n => ?_
+          obtain ⟨M_n, hM_n⟩ := (hg_props n).2
+          have h_abs := hM_n x
+          by_contra hnot
+          have htop : g n x = ⊤ := top_le_iff.mp (not_lt.mp hnot)
+          rw [htop] at h_abs
+          exact not_le.mpr (by simp : (M_n : ENNReal) < ⊤) h_abs
+        | coe c' =>
+          have hc' : (f x).toReal < c' := EReal.coe_lt_coe_iff.mp hc
+          let ε : NNReal := ⟨c' - (f x).toReal, by linarith⟩
+          have hε : 0 < ε := by change 0 < c' - (f x).toReal; linarith
+          obtain ⟨N, hN⟩ := hg_unif ε hε
+          rw [Filter.eventually_atTop]
+          refine ⟨N, fun n hn => ?_⟩
+          have h2 := (hN n hn x).2
+          rw [hfx_eq] at h2
+          have h_add : ((f x).toReal : EReal) + (ε : EReal) = (c' : EReal) := by
+            change ((f x).toReal : EReal) + ((ε : ℝ) : EReal) = (c' : EReal)
+            rw [← EReal.coe_add]
+            congr 1
+            change (f x).toReal + (c' - (f x).toReal) = c'
+            ring
+          rwa [h_add] at h2
+    · have hfx_eq : f x = ((f x).toReal : EReal) :=
+        (EReal.coe_toReal (hf_fin x).1 (hf_fin x).2.1).symm
+      have hfx_nonneg : 0 ≤ (f x).toReal := EReal.toReal_nonneg (hf x)
+      rw [hfx_eq, EReal.abs_def, abs_of_nonneg hfx_nonneg, ← ENNReal.ofReal_coe_nnreal]
+      exact ENNReal.ofReal_le_ofReal (by simp [(hf_fin x).2.2])
 
 /-- Exercise 1.3.5 -/
-theorem UnsignedSimpleFunction.iff {d:ℕ} {f: EuclideanSpace' d → EReal} (hf: Unsigned f) : UnsignedSimpleFunction f ↔ UnsignedMeasurable f ∧ Finite (f '' Set.univ) := by sorry
+theorem UnsignedSimpleFunction.iff {d:ℕ} {f: EuclideanSpace' d → EReal} (hf: Unsigned f) : UnsignedSimpleFunction f ↔ UnsignedMeasurable f ∧ Finite (f '' Set.univ) := by
+  -- [Exercise solution]
+  constructor
+  · intro hsimple
+    refine ⟨hsimple.unsignedMeasurable, ?_⟩
+    obtain ⟨k, c, E, _, heq⟩ := hsimple
+    let S : Set EReal := Set.range (fun s : Finset (Fin k) => ∑ i ∈ s, c i)
+    have hS_fin : S.Finite := Set.finite_range _
+    have h_sub : f '' Set.univ ⊆ S := by
+      rintro y ⟨x, -, rfl⟩
+      classical
+      let s : Finset (Fin k) := Finset.univ.filter (fun i => x ∈ E i)
+      refine ⟨s, ?_⟩
+      rw [heq]
+      simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+      rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun i => x ∈ E i)]
+      have h_in : ∑ i ∈ s, c i * EReal.indicator (E i) x = ∑ i ∈ s, c i := by
+        refine Finset.sum_congr rfl fun i hi => ?_
+        have hxi : x ∈ E i := (Finset.mem_filter.mp hi).2
+        rw [EReal.indicator_of_mem hxi, mul_one]
+      have h_out : ∑ i ∈ Finset.univ.filter (fun i => ¬ x ∈ E i), c i * EReal.indicator (E i) x = 0 := by
+        refine Finset.sum_eq_zero fun i hi => ?_
+        have hxi : x ∉ E i := (Finset.mem_filter.mp hi).2
+        rw [EReal.indicator_of_notMem hxi, mul_zero]
+      rw [h_in, h_out, add_zero]
+    exact (hS_fin.subset h_sub).to_subtype
+  · rintro ⟨hmeas, hfin⟩
+    have h_closed : ∀ K : Set EReal, IsClosed K → LebesgueMeasurable (f ⁻¹' K) :=
+      ((UnsignedMeasurable.TFAE hf).out 1 11).mp hmeas
+    let S : Set EReal := f '' Set.univ
+    have : Fintype S := Fintype.ofFinite S
+    let e := Fintype.equivFin S
+    let k := Fintype.card S
+    let c : Fin k → EReal := fun i => (e.symm i).val
+    let E : Fin k → Set (EuclideanSpace' d) := fun i => f ⁻¹' {c i}
+    refine ⟨k, c, E, fun i => ⟨h_closed {c i} isClosed_singleton, ?_⟩, ?_⟩
+    · obtain ⟨x, -, hx⟩ := (e.symm i).property
+      change (e.symm i).val ≥ 0
+      rw [← hx]
+      exact hf x
+    · ext x
+      simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+      let i₀ : Fin k := e ⟨f x, ⟨x, Set.mem_univ x, rfl⟩⟩
+      have hxi₀ : x ∈ E i₀ := by
+        simp only [E, Set.mem_preimage, Set.mem_singleton_iff, c, i₀, Equiv.symm_apply_apply]
+      rw [Finset.sum_eq_single i₀]
+      · rw [EReal.indicator_of_mem hxi₀, mul_one]
+        exact hxi₀
+      · intro j _ hj_ne
+        have hxj : x ∉ E j := by
+          intro hmem
+          simp only [E, Set.mem_preimage, Set.mem_singleton_iff] at hmem
+          have h_sub_eq : e.symm j = ⟨f x, ⟨x, Set.mem_univ x, rfl⟩⟩ := Subtype.ext hmem.symm
+          exact hj_ne (e.symm.injective (h_sub_eq.trans (e.symm_apply_apply _).symm))
+        rw [EReal.indicator_of_notMem hxj, mul_zero]
+      · intro hmem
+        exact absurd (Finset.mem_univ i₀) hmem
 
 /-- Exercise 1.3.6 -/
-theorem UnsignedMeasurable.measurable_graph {d:ℕ} {f: EuclideanSpace' d → EReal} (hf: UnsignedMeasurable f) : LebesgueMeasurable { p | ∃ x, ∃ t:ℝ, EuclideanSpace'.prod_equiv d 1 p = ⟨ x, t ⟩ ∧ 0 ≤ t ∧ t ≤ f x } := by sorry
+theorem UnsignedMeasurable.measurable_graph {d:ℕ} {f: EuclideanSpace' d → EReal} (hf: UnsignedMeasurable f) : LebesgueMeasurable { p | ∃ x, ∃ t:ℝ, EuclideanSpace'.prod_equiv d 1 p = ⟨ x, t ⟩ ∧ 0 ≤ t ∧ t ≤ f x } := by
+  -- [Exercise solution]
+  have hlt : ∀ t : EReal, LebesgueMeasurable {x | f x < t} :=
+    ((UnsignedMeasurable.TFAE hf.1).out 1 7).mp hf
+  let halfplane : Set (EuclideanSpace' (d + 1)) :=
+    EuclideanSpace'.prod Set.univ (Real.equiv_EuclideanSpace' '' Set.Ici 0)
+  have h_halfplane_meas : LebesgueMeasurable halfplane := by
+    refine LebesgueMeasurable.prod (IsOpen.measurable isOpen_univ) ?_
+    have h_pre : Real.equiv_EuclideanSpace' '' Set.Ici (0 : ℝ) =
+        EuclideanSpace'.equiv_Real ⁻¹' Set.Ici 0 := by
+      ext y
+      simp only [Set.mem_image, Set.mem_preimage]
+      constructor
+      · rintro ⟨t, ht, rfl⟩; simpa using ht
+      · intro hy; exact ⟨EuclideanSpace'.equiv_Real y, hy, EuclideanSpace'.equiv_Real.symm_apply_apply y⟩
+    rw [h_pre]
+    exact IsClosed.measurable (IsClosed.preimage
+      (PiLp.continuous_apply 2 (fun _ : Fin 1 => ℝ) ⟨0, by decide⟩) isClosed_Ici)
+  let F : ℕ → Set (EuclideanSpace' (d + 1)) := fun n =>
+    match @Encodable.decode ℚ _ n with
+    | some q => EuclideanSpace'.prod {x | f x < ((q : ℝ) : EReal)}
+        (Real.equiv_EuclideanSpace' '' Set.Ioi (q : ℝ))
+    | none => ∅
+  have hF_meas : ∀ n, LebesgueMeasurable (F n) := by
+    intro n
+    dsimp only [F]
+    cases hd : @Encodable.decode ℚ _ n with
+    | none => exact LebesgueMeasurable.empty
+    | some q =>
+      refine LebesgueMeasurable.prod (hlt ((q : ℝ) : EReal)) ?_
+      have h_pre : Real.equiv_EuclideanSpace' '' Set.Ioi (q : ℝ) =
+          EuclideanSpace'.equiv_Real ⁻¹' Set.Ioi (q : ℝ) := by
+        ext y
+        simp only [Set.mem_image, Set.mem_preimage]
+        constructor
+        · rintro ⟨t, ht, rfl⟩; simpa using ht
+        · intro hy; exact ⟨EuclideanSpace'.equiv_Real y, hy, EuclideanSpace'.equiv_Real.symm_apply_apply y⟩
+      rw [h_pre]
+      exact IsOpen.measurable (IsOpen.preimage
+        (PiLp.continuous_apply 2 (fun _ : Fin 1 => ℝ) ⟨0, by decide⟩) isOpen_Ioi)
+  have h_union_meas : LebesgueMeasurable (⋃ n, F n) := LebesgueMeasurable.countable_union hF_meas
+  have h_graph_eq : { p | ∃ x, ∃ t:ℝ, EuclideanSpace'.prod_equiv d 1 p = ⟨ x, t ⟩ ∧ 0 ≤ t ∧ (t : EReal) ≤ f x } =
+      halfplane ∩ (⋃ n, F n)ᶜ := by
+    ext p
+    let x : EuclideanSpace' d := (EuclideanSpace'.prod_equiv d 1 p).1
+    let y : EuclideanSpace' 1 := (EuclideanSpace'.prod_equiv d 1 p).2
+    let t : ℝ := EuclideanSpace'.equiv_Real y
+    have hy_eq : Real.equiv_EuclideanSpace' t = y := EuclideanSpace'.equiv_Real.symm_apply_apply y
+    have hp_symm : (EuclideanSpace'.prod_equiv d 1).symm (x, y) = p :=
+      (EuclideanSpace'.prod_equiv d 1).left_inv p
+    have h_mem_half : p ∈ halfplane ↔ 0 ≤ t := by
+      simp only [halfplane, EuclideanSpace'.prod, Set.mem_image, Set.mem_prod, Set.mem_univ,
+        true_and, Set.mem_Ici]
+      constructor
+      · rintro ⟨⟨x₁, y₁⟩, ⟨t₁, ht₁, hy₁⟩, heq⟩
+        have h_xy : (x₁, y₁) = (x, y) := by
+          have := congrArg (EuclideanSpace'.prod_equiv d 1) heq
+          simpa [x, y] using this
+        have hy₁_eq : y₁ = y := (Prod.ext_iff.mp h_xy).2
+        have ht₁_eq : t₁ = t := by
+          have := congrArg EuclideanSpace'.equiv_Real (hy₁.trans hy₁_eq)
+          simpa [t] using this
+        rwa [← ht₁_eq]
+      · intro ht
+        exact ⟨(x, y), ⟨t, ht, hy_eq⟩, hp_symm⟩
+    have h_mem_union : p ∈ (⋃ n, F n) ↔ f x < (t : EReal) := by
+      simp only [Set.mem_iUnion]
+      constructor
+      · rintro ⟨n, hn⟩
+        dsimp only [F] at hn
+        cases hd : @Encodable.decode ℚ _ n with
+        | none => simp only [hd, Set.mem_empty_iff_false] at hn
+        | some q =>
+          simp only [hd, EuclideanSpace'.prod, Set.mem_image, Set.mem_prod, Set.mem_ofPred_eq,
+            Set.mem_Ioi] at hn
+          obtain ⟨⟨x₁, y₁⟩, ⟨hx₁, t₁, hqt₁, hy₁⟩, heq⟩ := hn
+          have h_xy : (x₁, y₁) = (x, y) := by
+            have := congrArg (EuclideanSpace'.prod_equiv d 1) heq
+            simpa [x, y] using this
+          obtain ⟨rfl, rfl⟩ := h_xy
+          have ht₁_eq : t₁ = t := by
+            have := congrArg EuclideanSpace'.equiv_Real hy₁
+            simpa [t] using this
+          rw [← ht₁_eq]
+          exact lt_trans hx₁ (EReal.coe_lt_coe_iff.mpr hqt₁)
+      · intro hlt_t
+        obtain ⟨q, hq1, hq2⟩ := EReal.exists_rat_btwn_of_lt hlt_t
+        refine ⟨Encodable.encode q, ?_⟩
+        dsimp only [F]
+        rw [Encodable.encodek]
+        exact ⟨(x, y), ⟨hq1, t, EReal.coe_lt_coe_iff.mp hq2, hy_eq⟩, hp_symm⟩
+    simp only [Set.mem_inter_iff, Set.mem_compl_iff, h_mem_half, h_mem_union, Set.mem_ofPred_eq]
+    constructor
+    · rintro ⟨x', t', hpx', ht'_nn, ht'_le⟩
+      have hx_eq : x' = x := (congrArg Prod.fst hpx').symm
+      have hy_eq' : (t' : EuclideanSpace' 1) = y := (congrArg Prod.snd hpx').symm
+      have ht_eq : t' = t := by
+        have := congrArg EuclideanSpace'.equiv_Real hy_eq'
+        simpa [t] using this
+      rw [← hx_eq, ← ht_eq]
+      exact ⟨ht'_nn, not_lt.mpr ht'_le⟩
+    · rintro ⟨ht_nn, hnot_lt⟩
+      refine ⟨x, t, ?_, ht_nn, le_of_not_gt hnot_lt⟩
+      exact Prod.ext rfl hy_eq.symm
+  rw [h_graph_eq]
+  exact h_halfplane_meas.inter h_union_meas.complement
 
 /-!
 ## Remark 1.3.10: Measurable functions can have non-measurable preimages
@@ -3331,6 +3719,115 @@ theorem ComplexMeasurable.iff {d:ℕ} {f: EuclideanSpace' d → ℂ} : ComplexMe
       simp only [Pi.add_apply, Pi.smul_apply, Real.complex_fun, smul_eq_mul]
       exact h_sum
 
+private lemma UnsignedSimpleFunction.toReal_of_bounded {d : ℕ} {g : EuclideanSpace' d → EReal}
+    (hg : UnsignedSimpleFunction g) (hbdd : EReal.BoundedFunction g) :
+    RealSimpleFunction (fun x => (g x).toReal) := by
+  classical
+  obtain ⟨k, c, E, hE, heq⟩ := hg
+  obtain ⟨M, hM⟩ := hbdd
+  let c' : Fin k → ℝ := fun i => if (E i).Nonempty then (c i).toReal else 0
+  refine ⟨k, c', E, fun i => (hE i).1, ?_⟩
+  ext x
+  simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+  have h_sum_coe : ∀ (s : Finset (Fin k)) (φ : Fin k → ℝ),
+      Real.toEReal (∑ i ∈ s, φ i) = ∑ i ∈ s, Real.toEReal (φ i) := by
+    intro s φ
+    induction s using Finset.induction_on with
+    | empty => simp [Real.toEReal]; rfl
+    | insert a s ha ih =>
+      rw [Finset.sum_insert ha, Finset.sum_insert ha]
+      change ((φ a + ∑ i ∈ s, φ i : ℝ) : EReal) = ((φ a : ℝ) : EReal) + ∑ i ∈ s, Real.toEReal (φ i)
+      rw [EReal.coe_add, ih]
+  have hg_eq : g x = Real.toEReal (∑ i : Fin k, c' i * (E i).indicator' x) := by
+    rw [heq, h_sum_coe]
+    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    by_cases hxi : x ∈ E i
+    · have hne : (E i).Nonempty := ⟨x, hxi⟩
+      have hci_nonneg : 0 ≤ c i := (hE i).2
+      have hci_ne_bot : c i ≠ ⊥ := ne_of_gt (lt_of_lt_of_le EReal.bot_lt_zero hci_nonneg)
+      have hind_nn : ∀ j : Fin k, 0 ≤ EReal.indicator (E j) x := by
+        intro j
+        simp only [EReal.indicator, Real.EReal_fun]
+        exact EReal.coe_nonneg.mpr (Set.indicator_nonneg (fun _ _ => zero_le_one) x)
+      have hci_le_g : c i ≤ g x := by
+        rw [heq]
+        simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+        calc c i = c i * EReal.indicator (E i) x := by rw [EReal.indicator_of_mem hxi, mul_one]
+          _ ≤ ∑ j : Fin k, c j * EReal.indicator (E j) x :=
+            Finset.single_le_sum (fun j _ => mul_nonneg (hE j).2 (hind_nn j)) (Finset.mem_univ i)
+      have hci_ne_top : c i ≠ ⊤ := by
+        intro htop
+        rw [htop] at hci_le_g
+        have hg_top : g x = ⊤ := top_le_iff.mp hci_le_g
+        have h_abs := hM x
+        rw [hg_top] at h_abs
+        exact not_le.mpr (by simp : (M : ENNReal) < ⊤) h_abs
+      have hci_coe : c i = ((c i).toReal : EReal) := (EReal.coe_toReal hci_ne_top hci_ne_bot).symm
+      rw [EReal.indicator_of_mem hxi, mul_one, Set.indicator'_of_mem hxi, mul_one]
+      simp only [c', ite_eq_left hne]
+      exact hci_coe
+    · rw [EReal.indicator_of_notMem hxi, mul_zero, Set.indicator'_of_notMem hxi, mul_zero]
+      rfl
+  rw [hg_eq]
+  exact EReal.toReal_coe _
+
+private lemma RealSimpleFunction.mul {d : ℕ} {f g : EuclideanSpace' d → ℝ}
+    (hf : RealSimpleFunction f) (hg : RealSimpleFunction g) : RealSimpleFunction (f * g) := by
+  obtain ⟨k₁, c₁, E₁, hE₁, heq₁⟩ := hf
+  obtain ⟨k₂, c₂, E₂, hE₂, heq₂⟩ := hg
+  let e : Fin k₁ × Fin k₂ ≃ Fin (k₁ * k₂) := finProdFinEquiv
+  let c : Fin (k₁ * k₂) → ℝ := fun idx => c₁ (e.symm idx).1 * c₂ (e.symm idx).2
+  let E : Fin (k₁ * k₂) → Set (EuclideanSpace' d) := fun idx => E₁ (e.symm idx).1 ∩ E₂ (e.symm idx).2
+  refine ⟨k₁ * k₂, c, E, fun idx => (hE₁ _).inter (hE₂ _), ?_⟩
+  ext x
+  simp only [Pi.mul_apply, heq₁, heq₂, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+  rw [Finset.sum_mul]
+  simp_rw [Finset.mul_sum]
+  rw [← Fintype.sum_prod_type']
+  have h_prod : (∑ p : Fin k₁ × Fin k₂, c₁ p.1 * (E₁ p.1).indicator' x * (c₂ p.2 * (E₂ p.2).indicator' x)) =
+      ∑ p : Fin k₁ × Fin k₂, (c₁ p.1 * c₂ p.2) * (E₁ p.1 ∩ E₂ p.2).indicator' x := by
+    refine Finset.sum_congr rfl fun p _ => ?_
+    by_cases h1 : x ∈ E₁ p.1 <;> by_cases h2 : x ∈ E₂ p.2
+    · have h12 : x ∈ E₁ p.1 ∩ E₂ p.2 := ⟨h1, h2⟩
+      simp [Set.indicator'_of_mem h1, Set.indicator'_of_mem h2, Set.indicator'_of_mem h12]
+    · have hnot : x ∉ E₁ p.1 ∩ E₂ p.2 := fun h => h2 h.2
+      simp [Set.indicator'_of_notMem h2, Set.indicator'_of_notMem hnot]
+    · have hnot : x ∉ E₁ p.1 ∩ E₂ p.2 := fun h => h1 h.1
+      simp [Set.indicator'_of_notMem h1, Set.indicator'_of_notMem hnot]
+    · have hnot : x ∉ E₁ p.1 ∩ E₂ p.2 := fun h => h1 h.1
+      simp [Set.indicator'_of_notMem h1, Set.indicator'_of_notMem hnot]
+  rw [h_prod, ← e.symm.sum_comp (fun p => (c₁ p.1 * c₂ p.2) * (E₁ p.1 ∩ E₂ p.2).indicator' x)]
+
+private lemma ComplexSimpleFunction.mul {d : ℕ} {f g : EuclideanSpace' d → ℂ}
+    (hf : ComplexSimpleFunction f) (hg : ComplexSimpleFunction g) : ComplexSimpleFunction (f * g) := by
+  obtain ⟨k₁, c₁, E₁, hE₁, heq₁⟩ := hf
+  obtain ⟨k₂, c₂, E₂, hE₂, heq₂⟩ := hg
+  let e : Fin k₁ × Fin k₂ ≃ Fin (k₁ * k₂) := finProdFinEquiv
+  let c : Fin (k₁ * k₂) → ℂ := fun idx => c₁ (e.symm idx).1 * c₂ (e.symm idx).2
+  let E : Fin (k₁ * k₂) → Set (EuclideanSpace' d) := fun idx => E₁ (e.symm idx).1 ∩ E₂ (e.symm idx).2
+  refine ⟨k₁ * k₂, c, E, fun idx => (hE₁ _).inter (hE₂ _), ?_⟩
+  ext x
+  simp only [Pi.mul_apply, heq₁, heq₂, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+  rw [Finset.sum_mul]
+  simp_rw [Finset.mul_sum]
+  rw [← Fintype.sum_prod_type']
+  have h_prod : (∑ p : Fin k₁ × Fin k₂,
+        c₁ p.1 * Complex.indicator (E₁ p.1) x * (c₂ p.2 * Complex.indicator (E₂ p.2) x)) =
+      ∑ p : Fin k₁ × Fin k₂, (c₁ p.1 * c₂ p.2) * Complex.indicator (E₁ p.1 ∩ E₂ p.2) x := by
+    refine Finset.sum_congr rfl fun p _ => ?_
+    simp only [Complex.indicator, Real.complex_fun]
+    by_cases h1 : x ∈ E₁ p.1 <;> by_cases h2 : x ∈ E₂ p.2
+    · have h12 : x ∈ E₁ p.1 ∩ E₂ p.2 := ⟨h1, h2⟩
+      simp [Set.indicator'_of_mem h1, Set.indicator'_of_mem h2, Set.indicator'_of_mem h12]
+    · have hnot : x ∉ E₁ p.1 ∩ E₂ p.2 := fun h => h2 h.2
+      simp [Set.indicator'_of_notMem h2, Set.indicator'_of_notMem hnot]
+    · have hnot : x ∉ E₁ p.1 ∩ E₂ p.2 := fun h => h1 h.1
+      simp [Set.indicator'_of_notMem h1, Set.indicator'_of_notMem hnot]
+    · have hnot : x ∉ E₁ p.1 ∩ E₂ p.2 := fun h => h1 h.1
+      simp [Set.indicator'_of_notMem h1, Set.indicator'_of_notMem hnot]
+  rw [h_prod, ← e.symm.sum_comp (fun p => (c₁ p.1 * c₂ p.2) * Complex.indicator (E₁ p.1 ∩ E₂ p.2) x)]
+
 /-- Exercise 1.3.7 -/
 theorem RealMeasurable.TFAE {d:ℕ} {f: EuclideanSpace' d → ℝ}:
     [
@@ -3340,7 +3837,205 @@ theorem RealMeasurable.TFAE {d:ℕ} {f: EuclideanSpace' d → ℝ}:
       ∀ U: Set ℝ, IsOpen U → LebesgueMeasurable (f⁻¹' U),
       ∀ K: Set ℝ, IsClosed K → LebesgueMeasurable (f⁻¹' K)
     ].TFAE
-  := by sorry
+  := by
+  -- [Exercise solution]
+  classical
+  have hpos_nn : Unsigned (EReal.pos_fun f) := fun x =>
+    EReal.coe_nonneg.mpr (le_max_right (f x) 0)
+  have hneg_nn : Unsigned (EReal.neg_fun f) := fun x =>
+    EReal.coe_nonneg.mpr (le_max_right (-f x) 0)
+  have hpos_cont : Continuous (fun r : ℝ => (max r 0).toEReal) :=
+    continuous_coe_real_ereal.comp (continuous_id.max continuous_const)
+  have hneg_cont : Continuous (fun r : ℝ => (max (-r) 0).toEReal) :=
+    continuous_coe_real_ereal.comp (continuous_neg.max continuous_const)
+  tfae_have 1 → 2 := by
+    rintro ⟨g, hg_s, hg_c⟩
+    refine ⟨g, hg_s, ?_⟩
+    simp only [PointwiseAeConvergesTo, AlmostAlways]
+    have h_empty : {x | ¬Filter.atTop.Tendsto (fun n => g n x) (nhds (f x))} = ∅ := by
+      ext x
+      simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false, not_not]
+      exact hg_c x
+    rw [h_empty]
+    exact Lebesgue_outer_measure.of_empty d
+  tfae_have 2 → 3 := by
+    rintro ⟨g, hg_s, hg_ae⟩
+    have hpos_iff : (∃ u, (∀ n, UnsignedSimpleFunction (u n)) ∧ PointwiseAeConvergesTo u (EReal.pos_fun f)) ↔
+        UnsignedMeasurable (EReal.pos_fun f) := (UnsignedMeasurable.TFAE hpos_nn).out 3 1
+    have hneg_iff : (∃ u, (∀ n, UnsignedSimpleFunction (u n)) ∧ PointwiseAeConvergesTo u (EReal.neg_fun f)) ↔
+        UnsignedMeasurable (EReal.neg_fun f) := (UnsignedMeasurable.TFAE hneg_nn).out 3 1
+    constructor
+    · refine hpos_iff.mp ⟨fun n => EReal.pos_fun (g n), fun n => (hg_s n).pos, ?_⟩
+      exact AlmostAlways.mp hg_ae fun x hx => hpos_cont.continuousAt.tendsto.comp hx
+    · refine hneg_iff.mp ⟨fun n => EReal.neg_fun (g n), fun n => (hg_s n).neg, ?_⟩
+      exact AlmostAlways.mp hg_ae fun x hx => hneg_cont.continuousAt.tendsto.comp hx
+  tfae_have 3 → 1 := by
+    rintro ⟨hpos, hneg⟩
+    have hpos_iff : UnsignedMeasurable (EReal.pos_fun f) ↔
+        ∃ (u : ℕ → EuclideanSpace' d → EReal),
+          (∀ n, UnsignedSimpleFunction (u n) ∧ EReal.BoundedFunction (u n) ∧ FiniteMeasureSupport (u n)) ∧
+          (∀ x, Monotone (fun n => u n x)) ∧ (∀ x, EReal.pos_fun f x = iSup (fun n => u n x)) :=
+      (UnsignedMeasurable.TFAE hpos_nn).out 1 4
+    have hneg_iff : UnsignedMeasurable (EReal.neg_fun f) ↔
+        ∃ (v : ℕ → EuclideanSpace' d → EReal),
+          (∀ n, UnsignedSimpleFunction (v n) ∧ EReal.BoundedFunction (v n) ∧ FiniteMeasureSupport (v n)) ∧
+          (∀ x, Monotone (fun n => v n x)) ∧ (∀ x, EReal.neg_fun f x = iSup (fun n => v n x)) :=
+      (UnsignedMeasurable.TFAE hneg_nn).out 1 4
+    obtain ⟨u, hu_props, hu_mono, hu_sup⟩ := hpos_iff.mp hpos
+    obtain ⟨v, hv_props, hv_mono, hv_sup⟩ := hneg_iff.mp hneg
+    let w : ℕ → EuclideanSpace' d → ℝ :=
+      fun n => (fun x => (u n x).toReal) + (-1 : ℝ) • (fun x => (v n x).toReal)
+    refine ⟨w, fun n => ?_, fun x => ?_⟩
+    · exact (UnsignedSimpleFunction.toReal_of_bounded (hu_props n).1 (hu_props n).2.1).add
+        ((UnsignedSimpleFunction.toReal_of_bounded (hv_props n).1 (hv_props n).2.1).smul (-1))
+    · have hu_tend : Filter.atTop.Tendsto (fun n => u n x) (nhds (EReal.pos_fun f x)) := by
+        rw [hu_sup x]
+        exact tendsto_atTop_iSup (hu_mono x)
+      have hv_tend : Filter.atTop.Tendsto (fun n => v n x) (nhds (EReal.neg_fun f x)) := by
+        rw [hv_sup x]
+        exact tendsto_atTop_iSup (hv_mono x)
+      have hu_real : Filter.atTop.Tendsto (fun n => (u n x).toReal) (nhds (max (f x) 0)) := by
+        have h := (EReal.tendsto_toReal (EReal.coe_ne_top (max (f x) 0))
+          (EReal.coe_ne_bot (max (f x) 0))).comp hu_tend
+        rw [EReal.toReal_coe] at h
+        exact h
+      have hv_real : Filter.atTop.Tendsto (fun n => (v n x).toReal) (nhds (max (-f x) 0)) := by
+        have h := (EReal.tendsto_toReal (EReal.coe_ne_top (max (-f x) 0))
+          (EReal.coe_ne_bot (max (-f x) 0))).comp hv_tend
+        rw [EReal.toReal_coe] at h
+        exact h
+      have hw_tend := hu_real.sub hv_real
+      have h_id : max (f x) 0 - max (-f x) 0 = f x := by
+        rcases le_total (f x) 0 with hle | hge
+        · rw [max_eq_right hle, max_eq_left (neg_nonneg.mpr hle)]
+          ring
+        · rw [max_eq_left hge, max_eq_right (neg_nonpos.mpr hge)]
+          ring
+      rw [h_id] at hw_tend
+      simpa only [w, Pi.add_apply, Pi.smul_apply, smul_eq_mul, neg_one_mul, sub_eq_add_neg]
+        using hw_tend
+  tfae_have 3 → 4 := by
+    rintro ⟨hpos, hneg⟩ U hU
+    have hpos_gt : ∀ t : EReal, LebesgueMeasurable {x | EReal.pos_fun f x > t} :=
+      ((UnsignedMeasurable.TFAE hpos_nn).out 1 5 (b := ∀ t, LebesgueMeasurable {x | EReal.pos_fun f x > t})).mp hpos
+    have hpos_lt : ∀ t : EReal, LebesgueMeasurable {x | EReal.pos_fun f x < t} :=
+      ((UnsignedMeasurable.TFAE hpos_nn).out 1 7 (b := ∀ t, LebesgueMeasurable {x | EReal.pos_fun f x < t})).mp hpos
+    have hneg_gt : ∀ t : EReal, LebesgueMeasurable {x | EReal.neg_fun f x > t} :=
+      ((UnsignedMeasurable.TFAE hneg_nn).out 1 5 (b := ∀ t, LebesgueMeasurable {x | EReal.neg_fun f x > t})).mp hneg
+    have hneg_lt : ∀ t : EReal, LebesgueMeasurable {x | EReal.neg_fun f x < t} :=
+      ((UnsignedMeasurable.TFAE hneg_nn).out 1 7 (b := ∀ t, LebesgueMeasurable {x | EReal.neg_fun f x < t})).mp hneg
+    have hgt : ∀ t : ℝ, LebesgueMeasurable {x | f x > t} := by
+      intro t
+      by_cases ht : 0 ≤ t
+      · have h_eq : {x | f x > t} = {x | EReal.pos_fun f x > (t : EReal)} := by
+          ext x
+          simp only [Set.mem_ofPred_eq, EReal.pos_fun, gt_iff_lt, EReal.coe_lt_coe_iff]
+          constructor
+          · intro hfx; exact lt_max_of_lt_left hfx
+          · intro hmax
+            rcases lt_max_iff.mp hmax with h1 | h2
+            · exact h1
+            · exfalso; linarith
+        rw [h_eq]
+        exact hpos_gt (t : EReal)
+      · push Not at ht
+        have h_eq : {x | f x > t} = {x | EReal.neg_fun f x < ((-t : ℝ) : EReal)} := by
+          ext x
+          simp only [Set.mem_ofPred_eq, EReal.neg_fun, EReal.coe_lt_coe_iff]
+          constructor
+          · intro hfx; exact max_lt (by linarith) (by linarith)
+          · intro hmax; linarith [(max_lt_iff.mp hmax).1]
+        rw [h_eq]
+        exact hneg_lt ((-t : ℝ) : EReal)
+    have hlt : ∀ t : ℝ, LebesgueMeasurable {x | f x < t} := by
+      intro t
+      by_cases ht : 0 < t
+      · have h_eq : {x | f x < t} = {x | EReal.pos_fun f x < (t : EReal)} := by
+          ext x
+          simp only [Set.mem_ofPred_eq, EReal.pos_fun, EReal.coe_lt_coe_iff]
+          constructor
+          · intro hfx; exact max_lt hfx ht
+          · intro hmax; exact (max_lt_iff.mp hmax).1
+        rw [h_eq]
+        exact hpos_lt (t : EReal)
+      · push Not at ht
+        have h_eq : {x | f x < t} = {x | EReal.neg_fun f x > ((-t : ℝ) : EReal)} := by
+          ext x
+          simp only [Set.mem_ofPred_eq, EReal.neg_fun, gt_iff_lt, EReal.coe_lt_coe_iff]
+          constructor
+          · intro hfx; exact lt_max_of_lt_left (by linarith)
+          · intro hmax
+            rcases lt_max_iff.mp hmax with h1 | h2
+            · linarith
+            · exfalso; linarith
+        rw [h_eq]
+        exact hneg_gt ((-t : ℝ) : EReal)
+    let F : ℕ → Set (EuclideanSpace' d) := fun n =>
+      match @Encodable.decode (ℚ × ℚ) _ n with
+      | some p => if Set.Ioo (p.1 : ℝ) p.2 ⊆ U then f ⁻¹' Set.Ioo (p.1 : ℝ) p.2 else ∅
+      | none => ∅
+    have h_eq : f ⁻¹' U = ⋃ n, F n := by
+      ext x
+      simp only [Set.mem_preimage, Set.mem_iUnion]
+      constructor
+      · intro hx
+        obtain ⟨ε, hε_pos, hε_ball⟩ := Metric.isOpen_iff.mp hU (f x) hx
+        obtain ⟨a, ha1, ha2⟩ := exists_rat_btwn (by linarith : f x - ε / 2 < f x)
+        obtain ⟨b, hb1, hb2⟩ := exists_rat_btwn (by linarith : f x < f x + ε / 2)
+        refine ⟨Encodable.encode (a, b), ?_⟩
+        dsimp only [F]
+        rw [Encodable.encodek]
+        have hsub : Set.Ioo (a : ℝ) b ⊆ U := by
+          intro y hy
+          apply hε_ball
+          rw [Metric.mem_ball, Real.dist_eq, abs_lt]
+          constructor <;> linarith [hy.1, hy.2]
+        simp only [ite_eq_left hsub]
+        exact ⟨ha2, hb1⟩
+      · rintro ⟨n, hn⟩
+        dsimp only [F] at hn
+        cases hd : @Encodable.decode (ℚ × ℚ) _ n with
+        | none => simp only [hd, Set.mem_empty_iff_false] at hn
+        | some p =>
+          simp only [hd] at hn
+          split_ifs at hn with hsub
+          · exact hsub hn
+          · simp at hn
+    rw [h_eq]
+    refine LebesgueMeasurable.countable_union fun n => ?_
+    dsimp only [F]
+    cases hd : @Encodable.decode (ℚ × ℚ) _ n with
+    | none => exact LebesgueMeasurable.empty
+    | some p =>
+      simp only
+      split_ifs
+      · have h_inter : f ⁻¹' Set.Ioo (p.1 : ℝ) p.2 = {x | f x > (p.1 : ℝ)} ∩ {x | f x < (p.2 : ℝ)} := by
+          ext x; simp [Set.mem_Ioo]
+        rw [h_inter]
+        exact (hgt _).inter (hlt _)
+      · exact LebesgueMeasurable.empty
+  tfae_have 4 → 3 := by
+    intro h4
+    have hpos_iff : (∀ V : Set EReal, IsOpen V → LebesgueMeasurable (EReal.pos_fun f ⁻¹' V)) ↔
+        UnsignedMeasurable (EReal.pos_fun f) := (UnsignedMeasurable.TFAE hpos_nn).out 10 1
+    have hneg_iff : (∀ V : Set EReal, IsOpen V → LebesgueMeasurable (EReal.neg_fun f ⁻¹' V)) ↔
+        UnsignedMeasurable (EReal.neg_fun f) := (UnsignedMeasurable.TFAE hneg_nn).out 10 1
+    constructor
+    · refine hpos_iff.mp fun V hV => ?_
+      change LebesgueMeasurable (f ⁻¹' ((fun r : ℝ => (max r 0).toEReal) ⁻¹' V))
+      exact h4 _ (hV.preimage hpos_cont)
+    · refine hneg_iff.mp fun V hV => ?_
+      change LebesgueMeasurable (f ⁻¹' ((fun r : ℝ => (max (-r) 0).toEReal) ⁻¹' V))
+      exact h4 _ (hV.preimage hneg_cont)
+  tfae_have 4 → 5 := by
+    intro h4 K hK
+    rw [show f ⁻¹' K = (f ⁻¹' Kᶜ)ᶜ by simp]
+    exact (h4 _ hK.isOpen_compl).complement
+  tfae_have 5 → 4 := by
+    intro h5 U hU
+    rw [show f ⁻¹' U = (f ⁻¹' Uᶜ)ᶜ by simp]
+    exact (h5 _ hU.isClosed_compl).complement
+  tfae_finish
 
 theorem ComplexMeasurable.TFAE {d:ℕ} {f: EuclideanSpace' d → ℂ}:
     [
@@ -3351,7 +4046,128 @@ theorem ComplexMeasurable.TFAE {d:ℕ} {f: EuclideanSpace' d → ℂ}:
       ∀ U: Set ℂ, IsOpen U → LebesgueMeasurable (f⁻¹' U),
       ∀ K: Set ℂ, IsClosed K → LebesgueMeasurable (f⁻¹' K)
     ].TFAE
-  := by sorry
+  := by
+  -- [Exercise solution]
+  classical
+  tfae_have 1 ↔ 3 := ComplexMeasurable.iff
+  tfae_have 1 → 2 := by
+    rintro ⟨g, hg_s, hg_c⟩
+    refine ⟨g, hg_s, ?_⟩
+    simp only [PointwiseAeConvergesTo, AlmostAlways]
+    have h_empty : {x | ¬Filter.atTop.Tendsto (fun n => g n x) (nhds (f x))} = ∅ := by
+      ext x
+      simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false, not_not]
+      exact hg_c x
+    rw [h_empty]
+    exact Lebesgue_outer_measure.of_empty d
+  tfae_have 2 → 3 := by
+    rintro ⟨g, hg_s, hg_ae⟩
+    have hre_iff : (∃ u, (∀ n, RealSimpleFunction (u n)) ∧ PointwiseAeConvergesTo u (Complex.re_fun f)) ↔
+        RealMeasurable (Complex.re_fun f) := (RealMeasurable.TFAE (f := Complex.re_fun f)).out 2 1
+    have him_iff : (∃ u, (∀ n, RealSimpleFunction (u n)) ∧ PointwiseAeConvergesTo u (Complex.im_fun f)) ↔
+        RealMeasurable (Complex.im_fun f) := (RealMeasurable.TFAE (f := Complex.im_fun f)).out 2 1
+    constructor
+    · refine hre_iff.mp ⟨fun n => Complex.re_fun (g n), fun n => (hg_s n).re, ?_⟩
+      exact AlmostAlways.mp hg_ae fun x hx => Complex.continuous_re.continuousAt.tendsto.comp hx
+    · refine him_iff.mp ⟨fun n => Complex.im_fun (g n), fun n => (hg_s n).im, ?_⟩
+      exact AlmostAlways.mp hg_ae fun x hx => Complex.continuous_im.continuousAt.tendsto.comp hx
+  tfae_have 3 ↔ 4 := by
+    have h_re := (RealMeasurable.TFAE (f := Complex.re_fun f)).out 1 3
+      (a := RealMeasurable (Complex.re_fun f))
+      (b := UnsignedMeasurable (EReal.pos_fun (Complex.re_fun f)) ∧
+        UnsignedMeasurable (EReal.neg_fun (Complex.re_fun f)))
+    have h_im := (RealMeasurable.TFAE (f := Complex.im_fun f)).out 1 3
+      (a := RealMeasurable (Complex.im_fun f))
+      (b := UnsignedMeasurable (EReal.pos_fun (Complex.im_fun f)) ∧
+        UnsignedMeasurable (EReal.neg_fun (Complex.im_fun f)))
+    rw [h_re, h_im]
+    tauto
+  tfae_have 3 → 5 := by
+    rintro ⟨hre, him⟩ U hU
+    have hre_open : ∀ V : Set ℝ, IsOpen V → LebesgueMeasurable (Complex.re_fun f ⁻¹' V) :=
+      ((RealMeasurable.TFAE (f := Complex.re_fun f)).out 1 4).mp hre
+    have him_open : ∀ V : Set ℝ, IsOpen V → LebesgueMeasurable (Complex.im_fun f ⁻¹' V) :=
+      ((RealMeasurable.TFAE (f := Complex.im_fun f)).out 1 4).mp him
+    let rect : ℚ × ℚ × ℚ × ℚ → Set ℂ := fun p =>
+      {z : ℂ | z.re ∈ Set.Ioo (p.1 : ℝ) p.2.1 ∧ z.im ∈ Set.Ioo (p.2.2.1 : ℝ) p.2.2.2}
+    let F : ℕ → Set (EuclideanSpace' d) := fun n =>
+      match @Encodable.decode (ℚ × ℚ × ℚ × ℚ) _ n with
+      | some p => if rect p ⊆ U then f ⁻¹' rect p else ∅
+      | none => ∅
+    have h_eq : f ⁻¹' U = ⋃ n, F n := by
+      ext x
+      simp only [Set.mem_preimage, Set.mem_iUnion]
+      constructor
+      · intro hx
+        obtain ⟨ε, hε_pos, hε_ball⟩ := Metric.isOpen_iff.mp hU (f x) hx
+        obtain ⟨a, ha1, ha2⟩ := exists_rat_btwn (by linarith : (f x).re - ε / 2 < (f x).re)
+        obtain ⟨b, hb1, hb2⟩ := exists_rat_btwn (by linarith : (f x).re < (f x).re + ε / 2)
+        obtain ⟨c, hc1, hc2⟩ := exists_rat_btwn (by linarith : (f x).im - ε / 2 < (f x).im)
+        obtain ⟨d', hd1, hd2⟩ := exists_rat_btwn (by linarith : (f x).im < (f x).im + ε / 2)
+        refine ⟨Encodable.encode (a, b, c, d'), ?_⟩
+        dsimp only [F]
+        rw [Encodable.encodek]
+        have hsub : rect (a, b, c, d') ⊆ U := by
+          intro z hz
+          apply hε_ball
+          rw [Metric.mem_ball, Complex.dist_eq]
+          have h_re_abs : |(z - f x).re| < ε / 2 := by
+            rw [Complex.sub_re, abs_lt]
+            constructor <;> linarith [hz.1.1, hz.1.2]
+          have h_im_abs : |(z - f x).im| < ε / 2 := by
+            rw [Complex.sub_im, abs_lt]
+            constructor <;> linarith [hz.2.1, hz.2.2]
+          calc ‖z - f x‖ ≤ |(z - f x).re| + |(z - f x).im| := Complex.norm_le_abs_re_add_abs_im _
+            _ < ε / 2 + ε / 2 := add_lt_add h_re_abs h_im_abs
+            _ = ε := add_halves ε
+        simp only [ite_eq_left hsub]
+        exact ⟨⟨ha2, hb1⟩, ⟨hc2, hd1⟩⟩
+      · rintro ⟨n, hn⟩
+        dsimp only [F] at hn
+        cases hd : @Encodable.decode (ℚ × ℚ × ℚ × ℚ) _ n with
+        | none => simp only [hd, Set.mem_empty_iff_false] at hn
+        | some p =>
+          simp only [hd] at hn
+          split_ifs at hn with hsub
+          · exact hsub hn
+          · simp at hn
+    rw [h_eq]
+    refine LebesgueMeasurable.countable_union fun n => ?_
+    dsimp only [F]
+    cases hd : @Encodable.decode (ℚ × ℚ × ℚ × ℚ) _ n with
+    | none => exact LebesgueMeasurable.empty
+    | some p =>
+      simp only
+      split_ifs
+      · have h_inter : f ⁻¹' rect p =
+            (Complex.re_fun f ⁻¹' Set.Ioo (p.1 : ℝ) p.2.1) ∩
+            (Complex.im_fun f ⁻¹' Set.Ioo (p.2.2.1 : ℝ) p.2.2.2) := by
+          ext x; rfl
+        rw [h_inter]
+        exact (hre_open _ isOpen_Ioo).inter (him_open _ isOpen_Ioo)
+      · exact LebesgueMeasurable.empty
+  tfae_have 5 → 3 := by
+    intro h5
+    have hre_iff : (∀ V : Set ℝ, IsOpen V → LebesgueMeasurable (Complex.re_fun f ⁻¹' V)) ↔
+        RealMeasurable (Complex.re_fun f) := (RealMeasurable.TFAE (f := Complex.re_fun f)).out 4 1
+    have him_iff : (∀ V : Set ℝ, IsOpen V → LebesgueMeasurable (Complex.im_fun f ⁻¹' V)) ↔
+        RealMeasurable (Complex.im_fun f) := (RealMeasurable.TFAE (f := Complex.im_fun f)).out 4 1
+    constructor
+    · refine hre_iff.mp fun V hV => ?_
+      change LebesgueMeasurable (f ⁻¹' (Complex.re ⁻¹' V))
+      exact h5 _ (hV.preimage Complex.continuous_re)
+    · refine him_iff.mp fun V hV => ?_
+      change LebesgueMeasurable (f ⁻¹' (Complex.im ⁻¹' V))
+      exact h5 _ (hV.preimage Complex.continuous_im)
+  tfae_have 5 → 6 := by
+    intro h5 K hK
+    rw [show f ⁻¹' K = (f ⁻¹' Kᶜ)ᶜ by simp]
+    exact (h5 _ hK.isOpen_compl).complement
+  tfae_have 6 → 5 := by
+    intro h6 U hU
+    rw [show f ⁻¹' U = (f ⁻¹' Uᶜ)ᶜ by simp]
+    exact (h6 _ hU.isClosed_compl).complement
+  tfae_finish
 
 /-- Exercise 1.3.8(i) -/
 theorem Continuous.RealMeasurable {d:ℕ} {f: EuclideanSpace' d → ℝ} (hf: Continuous f) : RealMeasurable f := by
@@ -3365,9 +4181,110 @@ theorem Continuous.ComplexMeasurable {d:ℕ} {f: EuclideanSpace' d → ℂ} (hf:
   exact h_iff.mpr fun U hU => IsOpen.measurable (hU.preimage hf)
 
 /-- Exercise 1.3.8(ii) -/
-theorem RealSimpleFunction.iff {d:ℕ} {f: EuclideanSpace' d → ℝ} : RealSimpleFunction f ↔ RealMeasurable f ∧ Finite (f '' Set.univ) := by sorry
+theorem RealSimpleFunction.iff {d:ℕ} {f: EuclideanSpace' d → ℝ} : RealSimpleFunction f ↔ RealMeasurable f ∧ Finite (f '' Set.univ) := by
+  -- [Exercise solution]
+  constructor
+  · intro hsimple
+    refine ⟨⟨fun _ => f, fun _ => hsimple, fun _ => tendsto_const_nhds⟩, ?_⟩
+    obtain ⟨k, c, E, _, heq⟩ := hsimple
+    let S : Set ℝ := Set.range (fun s : Finset (Fin k) => ∑ i ∈ s, c i)
+    have hS_fin : S.Finite := Set.finite_range _
+    have h_sub : f '' Set.univ ⊆ S := by
+      rintro y ⟨x, -, rfl⟩
+      classical
+      let s : Finset (Fin k) := Finset.univ.filter (fun i => x ∈ E i)
+      refine ⟨s, ?_⟩
+      rw [heq]
+      simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+      rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun i => x ∈ E i)]
+      have h_in : ∑ i ∈ s, c i * (E i).indicator' x = ∑ i ∈ s, c i :=
+        Finset.sum_congr rfl fun i hi => by
+          rw [Set.indicator'_of_mem (Finset.mem_filter.mp hi).2, mul_one]
+      have h_out : ∑ i ∈ Finset.univ.filter (fun i => ¬ x ∈ E i), c i * (E i).indicator' x = 0 :=
+        Finset.sum_eq_zero fun i hi => by
+          rw [Set.indicator'_of_notMem (Finset.mem_filter.mp hi).2, mul_zero]
+      rw [h_in, h_out, add_zero]
+    exact (hS_fin.subset h_sub).to_subtype
+  · rintro ⟨hmeas, hfin⟩
+    have h_closed : ∀ K : Set ℝ, IsClosed K → LebesgueMeasurable (f ⁻¹' K) :=
+      ((RealMeasurable.TFAE (f := f)).out 1 5).mp hmeas
+    let S : Set ℝ := f '' Set.univ
+    have : Fintype S := Fintype.ofFinite S
+    let e := Fintype.equivFin S
+    let k := Fintype.card S
+    let c : Fin k → ℝ := fun i => (e.symm i).val
+    let E : Fin k → Set (EuclideanSpace' d) := fun i => f ⁻¹' {c i}
+    refine ⟨k, c, E, fun i => h_closed {c i} isClosed_singleton, ?_⟩
+    ext x
+    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+    let i₀ : Fin k := e ⟨f x, ⟨x, Set.mem_univ x, rfl⟩⟩
+    have hxi₀ : x ∈ E i₀ := by
+      simp only [E, Set.mem_preimage, Set.mem_singleton_iff, c, i₀, Equiv.symm_apply_apply]
+    rw [Finset.sum_eq_single i₀]
+    · rw [Set.indicator'_of_mem hxi₀, mul_one]
+      exact hxi₀
+    · intro j _ hj_ne
+      have hxj : x ∉ E j := by
+        intro hmem
+        simp only [E, Set.mem_preimage, Set.mem_singleton_iff] at hmem
+        have h_sub_eq : e.symm j = ⟨f x, ⟨x, Set.mem_univ x, rfl⟩⟩ := Subtype.ext hmem.symm
+        exact hj_ne (e.symm.injective (h_sub_eq.trans (e.symm_apply_apply _).symm))
+      rw [Set.indicator'_of_notMem hxj, mul_zero]
+    · intro hmem
+      exact absurd (Finset.mem_univ i₀) hmem
 
-theorem ComplexSimpleFunction.iff {d:ℕ} {f: EuclideanSpace' d → ℂ} : ComplexSimpleFunction f ↔ ComplexMeasurable f ∧ Finite (f '' Set.univ) := by sorry
+theorem ComplexSimpleFunction.iff {d:ℕ} {f: EuclideanSpace' d → ℂ} : ComplexSimpleFunction f ↔ ComplexMeasurable f ∧ Finite (f '' Set.univ) := by
+  -- [Exercise solution]
+  constructor
+  · intro hsimple
+    refine ⟨⟨fun _ => f, fun _ => hsimple, fun _ => tendsto_const_nhds⟩, ?_⟩
+    obtain ⟨k, c, E, _, heq⟩ := hsimple
+    let S : Set ℂ := Set.range (fun s : Finset (Fin k) => ∑ i ∈ s, c i)
+    have hS_fin : S.Finite := Set.finite_range _
+    have h_sub : f '' Set.univ ⊆ S := by
+      rintro y ⟨x, -, rfl⟩
+      classical
+      let s : Finset (Fin k) := Finset.univ.filter (fun i => x ∈ E i)
+      refine ⟨s, ?_⟩
+      rw [heq]
+      simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Complex.indicator, Real.complex_fun]
+      rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun i => x ∈ E i)]
+      have h_in : ∑ i ∈ s, c i * Complex.ofReal ((E i).indicator' x) = ∑ i ∈ s, c i :=
+        Finset.sum_congr rfl fun i hi => by
+          rw [Set.indicator'_of_mem (Finset.mem_filter.mp hi).2, Complex.ofReal_one, mul_one]
+      have h_out : ∑ i ∈ Finset.univ.filter (fun i => ¬ x ∈ E i),
+          c i * Complex.ofReal ((E i).indicator' x) = 0 :=
+        Finset.sum_eq_zero fun i hi => by
+          rw [Set.indicator'_of_notMem (Finset.mem_filter.mp hi).2, Complex.ofReal_zero, mul_zero]
+      rw [h_in, h_out, add_zero]
+    exact (hS_fin.subset h_sub).to_subtype
+  · rintro ⟨hmeas, hfin⟩
+    have h_closed : ∀ K : Set ℂ, IsClosed K → LebesgueMeasurable (f ⁻¹' K) :=
+      ((ComplexMeasurable.TFAE (f := f)).out 1 6).mp hmeas
+    let S : Set ℂ := f '' Set.univ
+    have : Fintype S := Fintype.ofFinite S
+    let e := Fintype.equivFin S
+    let k := Fintype.card S
+    let c : Fin k → ℂ := fun i => (e.symm i).val
+    let E : Fin k → Set (EuclideanSpace' d) := fun i => f ⁻¹' {c i}
+    refine ⟨k, c, E, fun i => h_closed {c i} isClosed_singleton, ?_⟩
+    ext x
+    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Complex.indicator, Real.complex_fun]
+    let i₀ : Fin k := e ⟨f x, ⟨x, Set.mem_univ x, rfl⟩⟩
+    have hxi₀ : x ∈ E i₀ := by
+      simp only [E, Set.mem_preimage, Set.mem_singleton_iff, c, i₀, Equiv.symm_apply_apply]
+    rw [Finset.sum_eq_single i₀]
+    · rw [Set.indicator'_of_mem hxi₀, Complex.ofReal_one, mul_one]
+      exact hxi₀
+    · intro j _ hj_ne
+      have hxj : x ∉ E j := by
+        intro hmem
+        simp only [E, Set.mem_preimage, Set.mem_singleton_iff] at hmem
+        have h_sub_eq : e.symm j = ⟨f x, ⟨x, Set.mem_univ x, rfl⟩⟩ := Subtype.ext hmem.symm
+        exact hj_ne (e.symm.injective (h_sub_eq.trans (e.symm_apply_apply _).symm))
+      rw [Set.indicator'_of_notMem hxj, Complex.ofReal_zero, mul_zero]
+    · intro hmem
+      exact absurd (Finset.mem_univ i₀) hmem
 
 /-- Exercise 1.3.8(iii) -/
 theorem RealMeasurable.aeEqual {d:ℕ} {f g: EuclideanSpace' d → ℝ} (hf: RealMeasurable f)
@@ -3389,11 +4306,44 @@ theorem ComplexMeasurable.aeEqual {d:ℕ} {f g: EuclideanSpace' d → ℂ} (hf: 
 /-- Exercise 1.3.8(iv) -/
 theorem RealMeasurable.aeLimit {d:ℕ} {f: EuclideanSpace' d → ℝ} (g: ℕ → EuclideanSpace' d → ℝ)
     (hf : ∀ n, RealMeasurable (g n))
-    (heq: PointwiseAeConvergesTo g f) : RealMeasurable f := by sorry
+    (heq: PointwiseAeConvergesTo g f) : RealMeasurable f := by
+  -- [Exercise solution]
+  have hpos_cont : Continuous (fun r : ℝ => (max r 0).toEReal) :=
+    continuous_coe_real_ereal.comp (continuous_id.max continuous_const)
+  have hneg_cont : Continuous (fun r : ℝ => (max (-r) 0).toEReal) :=
+    continuous_coe_real_ereal.comp (continuous_neg.max continuous_const)
+  have hpos_gn : ∀ n, UnsignedMeasurable (EReal.pos_fun (g n)) := fun n =>
+    (((RealMeasurable.TFAE (f := g n)).out 1 3
+      (a := RealMeasurable (g n))
+      (b := UnsignedMeasurable (EReal.pos_fun (g n)) ∧ UnsignedMeasurable (EReal.neg_fun (g n)))).mp (hf n)).1
+  have hneg_gn : ∀ n, UnsignedMeasurable (EReal.neg_fun (g n)) := fun n =>
+    (((RealMeasurable.TFAE (f := g n)).out 1 3
+      (a := RealMeasurable (g n))
+      (b := UnsignedMeasurable (EReal.pos_fun (g n)) ∧ UnsignedMeasurable (EReal.neg_fun (g n)))).mp (hf n)).2
+  have hpos_f : UnsignedMeasurable (EReal.pos_fun f) := by
+    refine UnsignedMeasurable.aeLimit (fun n => EReal.pos_fun (g n)) hpos_gn
+      (fun x => EReal.coe_nonneg.mpr (le_max_right _ 0)) ?_
+    exact AlmostAlways.mp heq fun x hx => hpos_cont.continuousAt.tendsto.comp hx
+  have hneg_f : UnsignedMeasurable (EReal.neg_fun f) := by
+    refine UnsignedMeasurable.aeLimit (fun n => EReal.neg_fun (g n)) hneg_gn
+      (fun x => EReal.coe_nonneg.mpr (le_max_right _ 0)) ?_
+    exact AlmostAlways.mp heq fun x hx => hneg_cont.continuousAt.tendsto.comp hx
+  have h_iff : (UnsignedMeasurable (EReal.pos_fun f) ∧ UnsignedMeasurable (EReal.neg_fun f)) ↔
+      RealMeasurable f := (RealMeasurable.TFAE (f := f)).out 3 1
+  exact h_iff.mp ⟨hpos_f, hneg_f⟩
 
 theorem ComplexMeasurable.aeLimit {d:ℕ} {f: EuclideanSpace' d → ℂ} (g: ℕ → EuclideanSpace' d → ℂ)
     (hf : ∀ n, ComplexMeasurable (g n))
-    (heq: PointwiseAeConvergesTo g f) : ComplexMeasurable f := by sorry
+    (heq: PointwiseAeConvergesTo g f) : ComplexMeasurable f := by
+  -- [Exercise solution]
+  rw [ComplexMeasurable.iff]
+  constructor
+  · refine RealMeasurable.aeLimit (fun n => Complex.re_fun (g n))
+      (fun n => (ComplexMeasurable.iff.mp (hf n)).1) ?_
+    exact AlmostAlways.mp heq fun x hx => Complex.continuous_re.continuousAt.tendsto.comp hx
+  · refine RealMeasurable.aeLimit (fun n => Complex.im_fun (g n))
+      (fun n => (ComplexMeasurable.iff.mp (hf n)).2) ?_
+    exact AlmostAlways.mp heq fun x hx => Complex.continuous_im.continuousAt.tendsto.comp hx
 
 /-- Exercise 1.3.8(v) -/
 theorem RealMeasurable.comp_cts {d:ℕ} {f: EuclideanSpace' d → ℝ} (hf: RealMeasurable f) {φ: ℝ → ℝ} (hφ: Continuous φ)  : RealMeasurable (φ ∘ f) := by
@@ -3443,11 +4393,465 @@ theorem ComplexMeasurable.sub {d:ℕ} {f g: EuclideanSpace' d → ℂ} (hf: Comp
     Pi.sub_apply] using (huf x).sub (hvg x)
 
 /-- Exercise 1.3.8(vi'') (Product of measurable functions) -/
-theorem RealMeasurable.mul {d:ℕ} {f g: EuclideanSpace' d → ℝ} (hf: RealMeasurable f) (hg: RealMeasurable g) : RealMeasurable (f * g) := by sorry
+theorem RealMeasurable.mul {d:ℕ} {f g: EuclideanSpace' d → ℝ} (hf: RealMeasurable f) (hg: RealMeasurable g) : RealMeasurable (f * g) := by
+  -- [Exercise solution]
+  obtain ⟨u, hu, huf⟩ := hf
+  obtain ⟨v, hv, hvg⟩ := hg
+  refine ⟨fun n => u n * v n, fun n => (hu n).mul (hv n), ?_⟩
+  intro x
+  exact (huf x).mul (hvg x)
 
-theorem ComplexMeasurable.mul {d:ℕ} {f g: EuclideanSpace' d → ℂ} (hf: ComplexMeasurable f) (hg: ComplexMeasurable g) : ComplexMeasurable (f * g) := by sorry
+theorem ComplexMeasurable.mul {d:ℕ} {f g: EuclideanSpace' d → ℂ} (hf: ComplexMeasurable f) (hg: ComplexMeasurable g) : ComplexMeasurable (f * g) := by
+  -- [Exercise solution]
+  obtain ⟨u, hu, huf⟩ := hf
+  obtain ⟨v, hv, hvg⟩ := hg
+  refine ⟨fun n => u n * v n, fun n => (hu n).mul (hv n), ?_⟩
+  intro x
+  exact (huf x).mul (hvg x)
 
+
+private lemma RealSimpleFunction.integ_sum_indicator {d n : ℕ} (c : Fin n → ℝ)
+    (E : Fin n → Set (EuclideanSpace' d))
+    (hE : ∀ i, LebesgueMeasurable (E i))
+    (hfin : ∀ i, Lebesgue_measure (E i) < ⊤) :
+    ∃ hf : RealSimpleFunction (∑ i, c i • (E i).indicator'),
+      hf.AbsolutelyIntegrable ∧ hf.integ = ∑ i, c i * (Lebesgue_measure (E i)).toReal := by
+  induction n with
+  | zero =>
+    have h0 : (∑ i : Fin 0, c i • (E i).indicator') = (0 : ℝ) • (∅ : Set (EuclideanSpace' d)).indicator' := by
+      ext x; simp
+    have h_empty_int : (RealSimpleFunction.indicator (LebesgueMeasurable.empty (d := d))).AbsolutelyIntegrable := by
+      rw [(RealSimpleFunction.indicator (LebesgueMeasurable.empty (d := d))).absolutelyIntegrable_iff]
+      have hsupp : Support ((∅ : Set (EuclideanSpace' d)).indicator') = ∅ := by
+        ext x; simp [Support]
+      rw [hsupp, Lebesgue_measure, Lebesgue_outer_measure.of_empty]
+      exact EReal.coe_lt_top 0
+    have hf0 : RealSimpleFunction (∑ i : Fin 0, c i • (E i).indicator') := by
+      rw [h0]
+      exact (RealSimpleFunction.indicator LebesgueMeasurable.empty).smul 0
+    have hf0_int : hf0.AbsolutelyIntegrable := by
+      rw [hf0.absolutelyIntegrable_iff]
+      have hsupp : Support (∑ i : Fin 0, c i • (E i).indicator') = ∅ := by
+        ext x; simp [Support]
+      rw [hsupp, Lebesgue_measure, Lebesgue_outer_measure.of_empty]
+      exact EReal.coe_lt_top 0
+    refine ⟨hf0, hf0_int, ?_⟩
+    have hf0' : RealSimpleFunction ((0 : ℝ) • (∅ : Set (EuclideanSpace' d)).indicator') :=
+      (RealSimpleFunction.indicator LebesgueMeasurable.empty).smul 0
+    have h_eq := RealSimpleFunction.integral_eq_integral_of_aeEqual hf0_int
+      (RealSimpleFunction.AbsolutelyIntegrable.smul h_empty_int 0)
+      (by rw [h0]; exact AlmostEverywhereEqual.refl _)
+    rw [h_eq, RealSimpleFunction.integ_smul h_empty_int 0]
+    simp
+  | succ n ih =>
+    let c' : Fin n → ℝ := fun i => c i.castSucc
+    let E' : Fin n → Set (EuclideanSpace' d) := fun i => E i.castSucc
+    obtain ⟨hf₁, hf₁_int, hf₁_eq⟩ := ih c' E' (fun i => hE i.castSucc) (fun i => hfin i.castSucc)
+    have hf₂ : RealSimpleFunction (c (Fin.last n) • (E (Fin.last n)).indicator') :=
+      (RealSimpleFunction.indicator (hE (Fin.last n))).smul (c (Fin.last n))
+    have h_ind_int : (RealSimpleFunction.indicator (hE (Fin.last n))).AbsolutelyIntegrable := by
+      rw [(RealSimpleFunction.indicator (hE (Fin.last n))).absolutelyIntegrable_iff]
+      have hsub : Support ((E (Fin.last n)).indicator') ⊆ E (Fin.last n) := by
+        intro x hx
+        simp only [Support, Set.mem_ofPred_eq] at hx
+        by_contra hnot
+        exact hx (Set.indicator'_of_notMem hnot)
+      exact lt_of_le_of_lt (Lebesgue_outer_measure.mono hsub) (hfin (Fin.last n))
+    have hf₂_int : hf₂.AbsolutelyIntegrable := RealSimpleFunction.AbsolutelyIntegrable.smul h_ind_int _
+    have hf₂_eq : hf₂.integ = c (Fin.last n) * (Lebesgue_measure (E (Fin.last n))).toReal := by
+      rw [RealSimpleFunction.integ_smul h_ind_int, RealSimpleFunction.integral_indicator (hE (Fin.last n)) (hfin (Fin.last n))]
+    have h_split : (∑ i : Fin (n + 1), c i • (E i).indicator') =
+        (∑ i : Fin n, c' i • (E' i).indicator') + c (Fin.last n) • (E (Fin.last n)).indicator' :=
+      Fin.sum_univ_castSucc (fun i => c i • (E i).indicator')
+    have hf : RealSimpleFunction (∑ i : Fin (n + 1), c i • (E i).indicator') := by
+      rw [h_split]
+      exact hf₁.add hf₂
+    refine ⟨hf, ?_, ?_⟩
+    · rw [hf.absolutelyIntegrable_iff]
+      have h_eq : hf.integ = hf.integ := rfl
+      have hf_add := hf₁.add hf₂
+      have hf_add_int : hf_add.AbsolutelyIntegrable := hf₁_int.add hf₂_int
+      rw [hf_add.absolutelyIntegrable_iff] at hf_add_int
+      rwa [h_split]
+    · have hf_add := hf₁.add hf₂
+      have hf_add_int : hf_add.AbsolutelyIntegrable := hf₁_int.add hf₂_int
+      have hf_int : hf.AbsolutelyIntegrable := by
+        rw [hf.absolutelyIntegrable_iff, h_split]
+        rwa [← hf_add.absolutelyIntegrable_iff]
+      have h_ae : hf.integ = hf_add.integ :=
+        RealSimpleFunction.integral_eq_integral_of_aeEqual hf_int hf_add_int
+          (by rw [h_split]; exact AlmostEverywhereEqual.refl _)
+      rw [h_ae, RealSimpleFunction.integ_add hf₁_int hf₂_int, hf₁_eq, hf₂_eq]
+      exact (Fin.sum_univ_castSucc (fun i => c i * (Lebesgue_measure (E i)).toReal)).symm
+
+open Classical in
+private lemma PiecewiseConstantFunction.toRealSimpleFunction {I : BoundedInterval}
+    (p : PiecewiseConstantFunction I) :
+    ∃ hp : RealSimpleFunction ((fun x => if x ∈ I.toSet then p.f x else 0) ∘ EuclideanSpace'.equiv_Real),
+      hp.AbsolutelyIntegrable ∧ hp.integ = p.integral := by
+  let fp : EuclideanSpace' 1 → ℝ := (fun x => if x ∈ I.toSet then p.f x else 0) ∘ EuclideanSpace'.equiv_Real
+  let e : p.T ≃ Fin (Fintype.card p.T) := Fintype.equivFin p.T
+  let c : Fin (Fintype.card p.T) → ℝ := fun i => p.c (e.symm i)
+  let E : Fin (Fintype.card p.T) → Set (EuclideanSpace' 1) :=
+    fun i => Real.equiv_EuclideanSpace' '' (e.symm i).val.toSet
+  have hE_meas : ∀ i, LebesgueMeasurable (E i) := by
+    intro i
+    have h_box : E i = ((e.symm i).val : Box 1).toSet := (BoundedInterval.coe_of_box _).symm
+    rw [h_box]
+    exact IsElementary.measurable (IsElementary.box _)
+  have hE_fin : ∀ i, Lebesgue_measure (E i) < ⊤ := by
+    intro i
+    have h_box : E i = ((e.symm i).val : Box 1).toSet := (BoundedInterval.coe_of_box _).symm
+    rw [h_box, Lebesgue_measure, Lebesgue_outer_measure.elementary _ (IsElementary.box _),
+      IsElementary.measure_of_box]
+    exact EReal.coe_lt_top _
+  have h_eq : fp = ∑ i, c i • (E i).indicator' := by
+    ext y
+    let x : ℝ := EuclideanSpace'.equiv_Real y
+    have hy_eq : Real.equiv_EuclideanSpace' x = y := EuclideanSpace'.equiv_Real.symm_apply_apply y
+    simp only [fp, Function.comp_apply, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+    have hx_mem_E : ∀ i, y ∈ E i ↔ x ∈ (e.symm i).val.toSet := by
+      intro i
+      simp only [E, Set.mem_image]
+      constructor
+      · rintro ⟨r, hr, hry⟩
+        have hr_eq : r = x := by
+          have := congrArg EuclideanSpace'.equiv_Real hry
+          simpa [x] using this
+        rwa [← hr_eq]
+      · intro hxJ
+        exact ⟨x, hxJ, hy_eq⟩
+    by_cases hxI : x ∈ I.toSet
+    · rw [ite_eq_left hxI]
+      have hxU : x ∈ ⋃ J ∈ p.T, J.toSet := by rw [← p.cover]; exact hxI
+      simp only [Set.mem_iUnion, exists_prop] at hxU
+      obtain ⟨J₀, hJ₀T, hxJ₀⟩ := hxU
+      let j₀ : Fin (Fintype.card p.T) := e ⟨J₀, hJ₀T⟩
+      have hyj₀ : y ∈ E j₀ := (hx_mem_E j₀).mpr (by simpa [j₀] using hxJ₀)
+      rw [Finset.sum_eq_single j₀]
+      · rw [Set.indicator'_of_mem hyj₀, mul_one]
+        have hconst : p.f x = p.c ⟨J₀, hJ₀T⟩ := p.const ⟨J₀, hJ₀T⟩ x hxJ₀
+        change p.f x = c j₀
+        rw [hconst]
+        simp [c, j₀]
+      · intro j _ hj_ne
+        have hyj : y ∉ E j := by
+          intro hmem
+          have hxj : x ∈ (e.symm j).val.toSet := (hx_mem_E j).mp hmem
+          have hJ_eq : (e.symm j).val = J₀ := by
+            by_contra hne
+            have hdisj := p.disjoint (e.symm j).property hJ₀T hne
+            exact (Set.disjoint_left.mp hdisj) hxj hxJ₀
+          exact hj_ne (e.symm.injective (Subtype.ext (hJ_eq.trans (by simp [j₀]))))
+        rw [Set.indicator'_of_notMem hyj, mul_zero]
+      · intro hmem; exact absurd (Finset.mem_univ j₀) hmem
+    · rw [ite_eq_right hxI]
+      symm
+      refine Finset.sum_eq_zero fun i _ => ?_
+      have hyi : y ∉ E i := by
+        intro hmem
+        have hxi : x ∈ (e.symm i).val.toSet := (hx_mem_E i).mp hmem
+        apply hxI
+        rw [p.cover]
+        exact Set.mem_biUnion (e.symm i).property hxi
+      rw [Set.indicator'_of_notMem hyi, mul_zero]
+  have h_res : ∃ hp : RealSimpleFunction (∑ i, c i • (E i).indicator'),
+      hp.AbsolutelyIntegrable ∧ hp.integ = p.integral := by
+    obtain ⟨hf_simple, hf_int, hf_eq⟩ := RealSimpleFunction.integ_sum_indicator c E hE_meas hE_fin
+    refine ⟨hf_simple, hf_int, ?_⟩
+    rw [hf_eq]
+    trans ∑ i : Fin (Fintype.card p.T), c i * |(e.symm i).val|ₗ
+    · refine Finset.sum_congr rfl fun i _ => ?_
+      have h_box : E i = ((e.symm i).val : Box 1).toSet := (BoundedInterval.coe_of_box _).symm
+      rw [h_box, Lebesgue_measure, Lebesgue_outer_measure.elementary _ (IsElementary.box _),
+        IsElementary.measure_of_box, Box.volume_of_interval, EReal.toReal_coe]
+    · unfold PiecewiseConstantFunction.integral
+      exact e.symm.sum_comp (fun J : p.T => p.c J * |J|ₗ)
+  simpa only [← h_eq] using h_res
+
+private lemma RealSimpleFunction.measure_ge_le {d : ℕ} {f : EuclideanSpace' d → ℝ}
+    (hf : RealSimpleFunction f) (hf_int : hf.AbsolutelyIntegrable) (hf_nn : ∀ x, 0 ≤ f x)
+    {c : ℝ} (hc : 0 < c) :
+    Lebesgue_measure {x | f x ≥ c} ≤ ((hf.integ / c : ℝ) : EReal) := by
+  have hpos_meas : UnsignedMeasurable (EReal.pos_fun f) := hf.pos.unsignedMeasurable
+  have h_eq_set : {x | f x ≥ c} = {x | EReal.pos_fun f x ≥ (c : EReal)} := by
+    ext x
+    simp only [Set.mem_ofPred_eq, EReal.pos_fun, ge_iff_le, EReal.coe_le_coe_iff,
+      max_eq_left (hf_nn x)]
+  have hE_meas : LebesgueMeasurable {x | f x ≥ c} := by
+    rw [h_eq_set]
+    exact (((UnsignedMeasurable.TFAE hpos_meas.1).out 1 6
+      (a := UnsignedMeasurable (EReal.pos_fun f))
+      (b := ∀ t, LebesgueMeasurable {x | EReal.pos_fun f x ≥ t})).mp hpos_meas) (c : EReal)
+  have hneg_zero : (hf.neg).integ = 0 := by
+    rw [UnsignedSimpleFunction.integral_eq_zero_iff hf.neg]
+    refine AlmostAlways.ofAlways fun x => ?_
+    simp only [EReal.neg_fun, max_eq_right (neg_nonpos.mpr (hf_nn x)), EReal.coe_zero]
+  have hpos_lt_top : (hf.pos).integ < ⊤ := by
+    have h_pos_eq_abs : EReal.pos_fun f = EReal.abs_fun f := by
+      ext x
+      simp only [EReal.pos_fun, EReal.abs_fun, Real.norm_eq_abs,
+        max_eq_left (hf_nn x), abs_of_nonneg (hf_nn x)]
+    have h_eq := UnsignedSimpleFunction.integral_eq_integral_of_aeEqual hf.pos hf.abs
+      (by rw [h_pos_eq_abs]; exact AlmostEverywhereEqual.refl _)
+    rw [h_eq]
+    exact hf_int
+  have hpos_nonneg : 0 ≤ (hf.pos).integ := by
+    have h0 : UnsignedSimpleFunction ((0 : EReal) • EReal.indicator (∅ : Set (EuclideanSpace' d))) :=
+      (UnsignedSimpleFunction.indicator LebesgueMeasurable.empty).smul (le_refl 0)
+    have h0_eq : h0.integ = 0 := by
+      rw [UnsignedSimpleFunction.integral_eq_zero_iff h0]
+      exact AlmostAlways.ofAlways fun x => by simp
+    rw [← h0_eq]
+    exact UnsignedSimpleFunction.integral_le_integral_of_aeLe h0 hf.pos
+      (AlmostAlways.ofAlways fun x => by
+        simp only [Pi.smul_apply, smul_eq_mul, zero_mul, EReal.pos_fun, EReal.coe_nonneg]
+        exact le_max_right _ 0)
+  have hpos_eq_coe : (hf.pos).integ = ((hf.integ : ℝ) : EReal) := by
+    have h_toReal : (hf.pos).integ = (((hf.pos).integ.toReal : ℝ) : EReal) :=
+      (EReal.coe_toReal (ne_of_lt hpos_lt_top)
+        (ne_of_gt (lt_of_lt_of_le EReal.bot_lt_zero hpos_nonneg))).symm
+    rw [h_toReal]
+    congr 1
+    unfold RealSimpleFunction.integ
+    rw [hneg_zero, EReal.toReal_zero, sub_zero]
+  let E := {x | f x ≥ c}
+  have h_ind_simple : UnsignedSimpleFunction ((c : EReal) • EReal.indicator E) :=
+    (UnsignedSimpleFunction.indicator hE_meas).smul (EReal.coe_nonneg.mpr (le_of_lt hc))
+  have h_le_pos : ((c : EReal) • EReal.indicator E) ≤ EReal.pos_fun f := by
+    intro x
+    simp only [Pi.smul_apply, smul_eq_mul, EReal.pos_fun]
+    by_cases hx : x ∈ E
+    · rw [EReal.indicator_of_mem hx, mul_one, EReal.coe_le_coe_iff, max_eq_left (hf_nn x)]
+      exact hx
+    · rw [EReal.indicator_of_notMem hx, mul_zero, EReal.coe_nonneg]
+      exact le_max_right _ 0
+  have h_int_le : h_ind_simple.integ ≤ (hf.pos).integ :=
+    UnsignedSimpleFunction.integral_le_integral_of_aeLe h_ind_simple hf.pos
+      (AlmostAlways.ofAlways h_le_pos)
+  have h_ind_eq : h_ind_simple.integ = (c : EReal) * Lebesgue_measure E := by
+    have h_eq1 := UnsignedSimpleFunction.integral_eq_integral_of_aeEqual h_ind_simple
+      ((UnsignedSimpleFunction.indicator hE_meas).smul (EReal.coe_nonneg.mpr (le_of_lt hc)))
+      (AlmostEverywhereEqual.refl _)
+    rw [h_eq1,
+      UnsignedSimpleFunction.integral_smul (UnsignedSimpleFunction.indicator hE_meas)
+        (EReal.coe_nonneg.mpr (le_of_lt hc)),
+      UnsignedSimpleFunction.integral_indicator hE_meas]
+  rw [h_ind_eq, hpos_eq_coe] at h_int_le
+  have h_meas_ne_top : Lebesgue_measure E ≠ ⊤ := by
+    intro htop
+    rw [htop, EReal.mul_top_of_pos (EReal.coe_pos.mpr hc)] at h_int_le
+    exact not_top_lt (lt_of_le_of_lt h_int_le (EReal.coe_lt_top _))
+  have h_meas_ne_bot : Lebesgue_measure E ≠ ⊥ :=
+    ne_of_gt (lt_of_lt_of_le EReal.bot_lt_zero (Lebesgue_outer_measure.nonneg _))
+  have h_meas_eq : Lebesgue_measure E = ((Lebesgue_measure E).toReal : EReal) :=
+    (EReal.coe_toReal h_meas_ne_top h_meas_ne_bot).symm
+  rw [h_meas_eq] at h_int_le ⊢
+  rw [← EReal.coe_mul, EReal.coe_le_coe_iff] at h_int_le
+  rw [EReal.coe_le_coe_iff, le_div_iff₀ hc]
+  linarith
 
 open Classical in
 /-- Exercise 1.3.9 -/
-theorem RealMeasurable.riemann_integrable {f: ℝ → ℝ} {I: BoundedInterval} (hf: RiemannIntegrableOn f I) : RealMeasurable ((fun x ↦ if x ∈ I.toSet then f x else 0) ∘ EuclideanSpace'.equiv_Real) := by sorry
+theorem RealMeasurable.riemann_integrable {f: ℝ → ℝ} {I: BoundedInterval} (hf: RiemannIntegrableOn f I) : RealMeasurable ((fun x ↦ if x ∈ I.toSet then f x else 0) ∘ EuclideanSpace'.equiv_Real) := by
+  -- [Exercise solution]
+  obtain ⟨M, hM⟩ := RiemannIntegrable.bounded hf
+  have hd : DarbouxIntegrableOn f I := (RiemannIntegrableOn.iff_darbouxIntegrable ⟨M, hM⟩).mp hf
+  have h_darboux : LowerDarbouxIntegral f I = UpperDarbouxIntegral f I := hd.2.2.2
+  let S_low : Set ℝ :=
+    { R | ∃ g : PiecewiseConstantFunction I, g.integral = R ∧ ∀ x ∈ I.toSet, g.f x ≤ f x }
+  let S_high : Set ℝ :=
+    { R | ∃ h : PiecewiseConstantFunction I, h.integral = R ∧ ∀ x ∈ I.toSet, f x ≤ h.f x }
+  have hS_low_ne : S_low.Nonempty := by
+    let g0 := PiecewiseConstantFunction.mkConst I (-M)
+    refine ⟨g0.integral, g0, rfl, fun x hx => ?_⟩
+    have h_abs := (abs_le.mp (hM x hx)).1
+    simpa [g0, PiecewiseConstantFunction.mkConst] using h_abs
+  have hS_high_ne : S_high.Nonempty := by
+    let h0 := PiecewiseConstantFunction.mkConst I M
+    refine ⟨h0.integral, h0, rfl, fun x hx => ?_⟩
+    have h_abs := (abs_le.mp (hM x hx)).2
+    simpa [h0, PiecewiseConstantFunction.mkConst] using h_abs
+  have h_approx : ∀ k : ℕ, ∃ (g h : PiecewiseConstantFunction I),
+      (∀ x ∈ I.toSet, g.f x ≤ f x) ∧ (∀ x ∈ I.toSet, f x ≤ h.f x) ∧
+      h.integral - g.integral < (1 / 4 : ℝ) ^ k := by
+    intro k
+    have hδ : (0 : ℝ) < (1 / 4 : ℝ) ^ k / 2 := by positivity
+    have h_low_lt : LowerDarbouxIntegral f I - (1 / 4 : ℝ) ^ k / 2 < sSup S_low := by
+      change LowerDarbouxIntegral f I - (1 / 4 : ℝ) ^ k / 2 < LowerDarbouxIntegral f I
+      linarith
+    have h_high_lt : sInf S_high < UpperDarbouxIntegral f I + (1 / 4 : ℝ) ^ k / 2 := by
+      change UpperDarbouxIntegral f I < UpperDarbouxIntegral f I + (1 / 4 : ℝ) ^ k / 2
+      linarith
+    obtain ⟨R₁, ⟨g, rfl, hg_le⟩, hR₁⟩ := exists_lt_of_lt_csSup hS_low_ne h_low_lt
+    obtain ⟨R₂, ⟨h, rfl, hh_ge⟩, hR₂⟩ := exists_lt_of_csInf_lt hS_high_ne h_high_lt
+    refine ⟨g, h, hg_le, hh_ge, ?_⟩
+    linarith [h_darboux]
+  choose g_seq h_seq hg_le hh_ge h_gap using h_approx
+  let F : EuclideanSpace' 1 → ℝ :=
+    (fun x => if x ∈ I.toSet then f x else 0) ∘ EuclideanSpace'.equiv_Real
+  let G : ℕ → EuclideanSpace' 1 → ℝ :=
+    fun k => (fun x => if x ∈ I.toSet then (g_seq k).f x else 0) ∘ EuclideanSpace'.equiv_Real
+  let H : ℕ → EuclideanSpace' 1 → ℝ :=
+    fun k => (fun x => if x ∈ I.toSet then (h_seq k).f x else 0) ∘ EuclideanSpace'.equiv_Real
+  have hG_simple : ∀ k, RealSimpleFunction (G k) :=
+    fun k => (PiecewiseConstantFunction.toRealSimpleFunction (g_seq k)).choose
+  let E_bad : ℕ → Set (EuclideanSpace' 1) :=
+    fun k => {y | H k y - G k y ≥ (1 / 2 : ℝ) ^ k}
+  have hE_measure : ∀ k, Lebesgue_measure (E_bad k) ≤ (((1 / 2 : ℝ) ^ k : ℝ) : EReal) := by
+    intro k
+    obtain ⟨hHk, hHk_int, hHk_eq⟩ := PiecewiseConstantFunction.toRealSimpleFunction (h_seq k)
+    obtain ⟨hGk, hGk_int, hGk_eq⟩ := PiecewiseConstantFunction.toRealSimpleFunction (g_seq k)
+    let diff := H k + (-1 : ℝ) • G k
+    have hdiff_simple : RealSimpleFunction diff := hHk.add (hGk.smul (-1))
+    have hdiff_int : hdiff_simple.AbsolutelyIntegrable := hHk_int.add (hGk_int.smul (-1))
+    have hdiff_integ : hdiff_simple.integ = (h_seq k).integral - (g_seq k).integral := by
+      rw [RealSimpleFunction.integ_add hHk_int (hGk_int.smul (-1)),
+        RealSimpleFunction.integ_smul hGk_int (-1), hHk_eq, hGk_eq]
+      ring
+    have hdiff_nonneg : ∀ y, 0 ≤ diff y := by
+      intro y
+      simp only [diff, Pi.add_apply, Pi.smul_apply, smul_eq_mul, neg_one_mul, ← sub_eq_add_neg,
+        H, G, Function.comp_apply]
+      split_ifs with hx
+      · linarith [hg_le k _ hx, hh_ge k _ hx]
+      · norm_num
+    have h_eq_set : E_bad k = {y | diff y ≥ (1 / 2 : ℝ) ^ k} := by
+      ext y
+      simp [E_bad, diff, sub_eq_add_neg]
+    rw [h_eq_set]
+    have hc_pos : (0 : ℝ) < (1 / 2 : ℝ) ^ k := by positivity
+    calc Lebesgue_measure {y | diff y ≥ (1 / 2 : ℝ) ^ k}
+        ≤ ((hdiff_simple.integ / (1 / 2 : ℝ) ^ k : ℝ) : EReal) :=
+          RealSimpleFunction.measure_ge_le hdiff_simple hdiff_int hdiff_nonneg hc_pos
+      _ ≤ (((1 / 2 : ℝ) ^ k : ℝ) : EReal) := by
+          rw [EReal.coe_le_coe_iff, div_le_iff₀ hc_pos, hdiff_integ]
+          have h_4k : (1 / 2 : ℝ) ^ k * (1 / 2 : ℝ) ^ k = (1 / 4 : ℝ) ^ k := by
+            rw [← mul_pow]; norm_num
+          linarith [h_gap k]
+  let B_tail : ℕ → Set (EuclideanSpace' 1) := fun N => ⋃ m : ℕ, E_bad (N + m)
+  let B : Set (EuclideanSpace' 1) := ⋂ N : ℕ, B_tail N
+  have hB_null : IsNull B := by
+    apply le_antisymm _ (Lebesgue_outer_measure.nonneg B)
+    apply EReal.le_of_forall_pos_le_add'
+    intro ε hε
+    rw [zero_add]
+    have htend : Filter.Tendsto (fun N : ℕ => (2 : ℝ) * (1 / 2 : ℝ) ^ N) Filter.atTop (nhds 0) := by
+      simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : (0 : ℝ) ≤ 1 / 2)
+        (by norm_num : (1 : ℝ) / 2 < 1)).const_mul (2 : ℝ)
+    obtain ⟨N, hN⟩ := Metric.tendsto_atTop.mp htend ε hε
+    have hN_lt : (2 : ℝ) * (1 / 2 : ℝ) ^ N < ε := by
+      have h1 := hN N le_rfl
+      rw [Real.dist_eq, sub_zero, abs_of_pos (by positivity)] at h1
+      exact h1
+    have hB_le_tail : Lebesgue_outer_measure B ≤ Lebesgue_outer_measure (B_tail N) :=
+      Lebesgue_outer_measure.mono (Set.iInter_subset B_tail N)
+    have htail_le_sum : Lebesgue_outer_measure (B_tail N) ≤
+        ∑' m : ℕ, Lebesgue_outer_measure (E_bad (N + m)) :=
+      Lebesgue_outer_measure.union_le _
+    let φ : ENNReal →+ EReal :=
+      { toFun := ENNReal.toEReal
+        map_zero' := rfl
+        map_add' := EReal.coe_ennreal_add }
+    let f_enn : ℕ → ENNReal := fun m => ENNReal.ofReal (Lebesgue_outer_measure (E_bad (N + m))).toReal
+    let g_enn : ℕ → ENNReal := fun m => ENNReal.ofReal ((1 / 2 : ℝ) ^ (N + m))
+    have hf_eq : ∀ m, Lebesgue_outer_measure (E_bad (N + m)) = φ (f_enn m) := by
+      intro m
+      have h_le := hE_measure (N + m)
+      have h_nn : 0 ≤ Lebesgue_outer_measure (E_bad (N + m)) := Lebesgue_outer_measure.nonneg _
+      have h_ne_top : Lebesgue_outer_measure (E_bad (N + m)) ≠ ⊤ :=
+        ne_of_lt (lt_of_le_of_lt h_le (EReal.coe_lt_top _))
+      have h_ne_bot : Lebesgue_outer_measure (E_bad (N + m)) ≠ ⊥ :=
+        ne_of_gt (lt_of_lt_of_le EReal.bot_lt_zero h_nn)
+      have h_toReal_nn : 0 ≤ (Lebesgue_outer_measure (E_bad (N + m))).toReal :=
+        EReal.toReal_nonneg h_nn
+      show Lebesgue_outer_measure (E_bad (N + m)) =
+        ((ENNReal.ofReal (Lebesgue_outer_measure (E_bad (N + m))).toReal : ENNReal) : EReal)
+      rw [EReal.coe_ennreal_ofReal, max_eq_left h_toReal_nn]
+      exact (EReal.coe_toReal h_ne_top h_ne_bot).symm
+    have hfg_le : ∀ m, f_enn m ≤ g_enn m := by
+      intro m
+      apply ENNReal.ofReal_le_ofReal
+      have h_le : Lebesgue_outer_measure (E_bad (N + m)) ≤ (((1 / 2 : ℝ) ^ (N + m) : ℝ) : EReal) :=
+        hE_measure (N + m)
+      have h_nn : 0 ≤ Lebesgue_outer_measure (E_bad (N + m)) := Lebesgue_outer_measure.nonneg _
+      have h_ne_top : Lebesgue_outer_measure (E_bad (N + m)) ≠ ⊤ :=
+        ne_of_lt (lt_of_le_of_lt h_le (EReal.coe_lt_top _))
+      have h_ne_bot : Lebesgue_outer_measure (E_bad (N + m)) ≠ ⊥ :=
+        ne_of_gt (lt_of_lt_of_le EReal.bot_lt_zero h_nn)
+      have h_coe : Lebesgue_outer_measure (E_bad (N + m)) =
+          ((Lebesgue_outer_measure (E_bad (N + m))).toReal : EReal) :=
+        (EReal.coe_toReal h_ne_top h_ne_bot).symm
+      rw [h_coe, EReal.coe_le_coe_iff] at h_le
+      exact h_le
+    have h_tsum_enn : ∑' m : ℕ, f_enn m ≤ ∑' m : ℕ, g_enn m :=
+      tsum_le_tsum hfg_le
+    have h_geom_eq : (fun m : ℕ => (1 / 2 : ℝ) ^ (N + m)) =
+        (fun m : ℕ => (1 / 2 : ℝ) ^ N * (1 / 2 : ℝ) ^ m) := by
+      ext m; rw [pow_add]
+    have h_geom_summable : Summable (fun m : ℕ => (1 / 2 : ℝ) ^ (N + m)) := by
+      rw [h_geom_eq]
+      exact (summable_geometric_of_lt_one (by norm_num) (by norm_num)).mul_left _
+    have h_geom_sum : ∑' m : ℕ, (1 / 2 : ℝ) ^ (N + m) = (2 : ℝ) * (1 / 2 : ℝ) ^ N := by
+      rw [h_geom_eq, tsum_mul_left,
+        tsum_geometric_of_lt_one (by norm_num : (0 : ℝ) ≤ 1 / 2) (by norm_num : (1 : ℝ) / 2 < 1)]
+      ring
+    have h_sum_le : ∑' m : ℕ, Lebesgue_outer_measure (E_bad (N + m)) ≤
+        (((2 : ℝ) * (1 / 2 : ℝ) ^ N : ℝ) : EReal) := by
+      calc ∑' m : ℕ, Lebesgue_outer_measure (E_bad (N + m))
+          = ∑' m : ℕ, φ (f_enn m) := tsum_congr hf_eq
+        _ = φ (∑' m : ℕ, f_enn m) :=
+          (Summable.map_tsum CompleteLattice.summable φ
+            (show Continuous ⇑φ from continuous_coe_ennreal_ereal)).symm
+        _ ≤ φ (∑' m : ℕ, g_enn m) := by
+          change ((∑' m : ℕ, f_enn m : ENNReal) : EReal) ≤ ((∑' m : ℕ, g_enn m : ENNReal) : EReal)
+          exact EReal.coe_ennreal_le_coe_ennreal_iff.mpr h_tsum_enn
+        _ = φ (ENNReal.ofReal (∑' m : ℕ, (1 / 2 : ℝ) ^ (N + m))) := by
+          congr 1
+          exact (ENNReal.ofReal_tsum_of_nonneg (fun m => by positivity) h_geom_summable).symm
+        _ = (((2 : ℝ) * (1 / 2 : ℝ) ^ N : ℝ) : EReal) := by
+          show ((ENNReal.ofReal (∑' m : ℕ, (1 / 2 : ℝ) ^ (N + m)) : ENNReal) : EReal) = _
+          rw [h_geom_sum, EReal.coe_ennreal_ofReal, max_eq_left (by positivity)]
+    calc Lebesgue_outer_measure B
+        ≤ Lebesgue_outer_measure (B_tail N) := hB_le_tail
+      _ ≤ ∑' m : ℕ, Lebesgue_outer_measure (E_bad (N + m)) := htail_le_sum
+      _ ≤ (((2 : ℝ) * (1 / 2 : ℝ) ^ N : ℝ) : EReal) := h_sum_le
+      _ ≤ (ε : EReal) := EReal.coe_le_coe_iff.mpr (le_of_lt hN_lt)
+  have h_ae_conv : PointwiseAeConvergesTo G F := by
+    simp only [PointwiseAeConvergesTo, AlmostAlways]
+    apply IsNull.subset hB_null
+    intro y hy
+    simp only [Set.mem_ofPred_eq] at hy
+    by_contra hyB
+    apply hy
+    simp only [B, B_tail, Set.mem_iInter, Set.mem_iUnion, not_forall, not_exists] at hyB
+    obtain ⟨N, hN⟩ := hyB
+    rw [Metric.tendsto_atTop]
+    intro ε hε
+    have htend : Filter.Tendsto (fun k : ℕ => (1 / 2 : ℝ) ^ k) Filter.atTop (nhds 0) :=
+      tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)
+    obtain ⟨K, hK⟩ := Metric.tendsto_atTop.mp htend ε hε
+    refine ⟨max N K, fun k hk => ?_⟩
+    have hkm : k = N + (k - N) := by omega
+    have hy_good : y ∉ E_bad k := by rw [hkm]; exact hN (k - N)
+    simp only [E_bad, Set.mem_ofPred_eq, not_le] at hy_good
+    have hGF : G k y ≤ F y := by
+      simp only [G, F, Function.comp_apply]
+      split_ifs with hx
+      · exact hg_le k _ hx
+      · exact le_refl 0
+    have hFH : F y ≤ H k y := by
+      simp only [F, H, Function.comp_apply]
+      split_ifs with hx
+      · exact hh_ge k _ hx
+      · exact le_refl 0
+    have h_dist_lt : dist (G k y) (F y) < (1 / 2 : ℝ) ^ k := by
+      rw [Real.dist_eq, abs_of_nonpos (sub_nonpos.mpr hGF), neg_sub]
+      linarith
+    have hK_lt : (1 / 2 : ℝ) ^ k < ε := by
+      have h1 := hK k (le_trans (le_max_right N K) hk)
+      rwa [Real.dist_eq, sub_zero, abs_of_pos (by positivity)] at h1
+    exact lt_trans h_dist_lt hK_lt
+  have h_iff : (∃ g : ℕ → EuclideanSpace' 1 → ℝ, (∀ n, RealSimpleFunction (g n)) ∧ PointwiseAeConvergesTo g F) ↔
+      RealMeasurable F := (RealMeasurable.TFAE (f := F)).out 2 1
+  exact h_iff.mp ⟨G, hG_simple, h_ae_conv⟩

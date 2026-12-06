@@ -164,11 +164,23 @@ theorem SetTheory.Set.not_mem_empty : ∀ x, x ∉ (∅:Set) := emptyset_mem
 
 /-- Empty set has no elements -/
 theorem SetTheory.Set.eq_empty_iff_forall_notMem {X:Set} : X = ∅ ↔ (∀ x, x ∉ X) := by
-  sorry
+  -- [Exercise solution]
+  constructor
+  · rintro rfl x
+    exact not_mem_empty x
+  · intro h
+    ext x
+    simp [h x, not_mem_empty]
 
 /-- Empty set is unique -/
 theorem SetTheory.Set.empty_unique : ∃! (X:Set), ∀ x, x ∉ X := by
-  sorry
+  -- [Exercise solution]
+  use ∅
+  constructor
+  · exact not_mem_empty
+  · intro X hX
+    rw [eq_empty_iff_forall_notMem]
+    exact hX
 
 /-- Lemma 3.1.5 (Single choice) -/
 lemma SetTheory.Set.nonempty_def {X:Set} (h: X ≠ ∅) : ∃ x, x ∈ X := by
@@ -231,23 +243,66 @@ theorem SetTheory.Set.mem_triple (x a b c:Object) : x ∈ ({a,b,c}:Set) ↔ (x =
   simp [Insert.insert, mem_union, mem_singleton]
 
 /-- Remark 3.1.9 -/
-theorem SetTheory.Set.singleton_uniq (a:Object) : ∃! (X:Set), ∀ x, x ∈ X ↔ x = a := by sorry
+theorem SetTheory.Set.singleton_uniq (a:Object) : ∃! (X:Set), ∀ x, x ∈ X ↔ x = a := by
+  -- [Exercise solution]
+  use {a}
+  constructor
+  · intro x
+    exact mem_singleton x a
+  · intro X hX
+    ext x
+    rw [hX x, mem_singleton]
 
 /-- Remark 3.1.9 -/
-theorem SetTheory.Set.pair_uniq (a b:Object) : ∃! (X:Set), ∀ x, x ∈ X ↔ x = a ∨ x = b := by sorry
+theorem SetTheory.Set.pair_uniq (a b:Object) : ∃! (X:Set), ∀ x, x ∈ X ↔ x = a ∨ x = b := by
+  -- [Exercise solution]
+  use {a, b}
+  constructor
+  · intro x
+    exact mem_pair x a b
+  · intro X hX
+    ext x
+    rw [hX x, mem_pair]
 
 /-- Remark 3.1.9 -/
-theorem SetTheory.Set.pair_comm (a b:Object) : ({a,b}:Set) = {b,a} := by sorry
+theorem SetTheory.Set.pair_comm (a b:Object) : ({a,b}:Set) = {b,a} := by
+  -- [Exercise solution]
+  ext x
+  simp only [mem_pair]
+  tauto
 
 /-- Remark 3.1.9 -/
 @[simp]
 theorem SetTheory.Set.pair_self (a:Object) : ({a,a}:Set) = {a} := by
-  sorry
+  -- [Exercise solution]
+  ext x
+  simp only [mem_pair, mem_singleton]
+  tauto
 
 /-- Exercise 3.1.1 -/
 theorem SetTheory.Set.pair_eq_pair {a b c d:Object} (h: ({a,b}:Set) = {c,d}) :
     a = c ∧ b = d ∨ a = d ∧ b = c := by
-  sorry
+  -- [Exercise solution]
+  have ha : a ∈ ({c, d} : Set) := by
+    rw [← h]
+    simp
+  have hb : b ∈ ({c, d} : Set) := by
+    rw [← h]
+    simp
+  have hc : c ∈ ({a, b} : Set) := by
+    rw [h]
+    simp
+  have hd : d ∈ ({a, b} : Set) := by
+    rw [h]
+    simp
+  simp only [mem_pair] at ha hb hc hd
+  rcases ha with rfl | rfl
+  · rcases hb with rfl | rfl
+    · rcases hd with rfl | rfl <;> tauto
+    · left; exact ⟨rfl, rfl⟩
+  · rcases hb with rfl | rfl
+    · right; exact ⟨rfl, rfl⟩
+    · rcases hc with rfl | rfl <;> tauto
 
 abbrev SetTheory.Set.empty : Set := ∅
 abbrev SetTheory.Set.singleton_empty : Set := {(empty: Object)}
@@ -255,34 +310,58 @@ abbrev SetTheory.Set.pair_empty : Set := {(empty: Object), (singleton_empty: Obj
 
 /-- Exercise 3.1.2 (empty set is not a singleton) -/
 theorem SetTheory.Set.emptyset_neq_singleton : empty ≠ singleton_empty := by
-  sorry
+  -- [Exercise solution]
+  intro h
+  have hmem : (empty : Object) ∈ singleton_empty := by simp
+  rw [← h] at hmem
+  exact not_mem_empty _ hmem
 
 /-- Exercise 3.1.2 (empty set is not a pair) -/
-theorem SetTheory.Set.emptyset_neq_pair : empty ≠ pair_empty := by sorry
+theorem SetTheory.Set.emptyset_neq_pair : empty ≠ pair_empty := by
+  -- [Exercise solution]
+  intro h
+  have hmem : (empty : Object) ∈ pair_empty := by simp
+  rw [← h] at hmem
+  exact not_mem_empty _ hmem
 
 /-- Exercise 3.1.2 (singleton is not a pair) -/
 theorem SetTheory.Set.singleton_empty_neq_pair : singleton_empty ≠ pair_empty := by
-  sorry
+  -- [Exercise solution]
+  intro h
+  have hmem : (singleton_empty : Object) ∈ pair_empty := by simp
+  rw [← h] at hmem
+  simp only [mem_singleton, coe_eq_iff] at hmem
+  exact emptyset_neq_singleton hmem.symm
 
 /--
   Remark 3.1.11.
   (These results can be proven either by a direct rewrite, or by using extensionality.)
 -/
-theorem SetTheory.Set.union_congr_left (A A' B:Set) (h: A = A') : A ∪ B = A' ∪ B := by sorry
+theorem SetTheory.Set.union_congr_left (A A' B:Set) (h: A = A') : A ∪ B = A' ∪ B := by
+  -- [Exercise solution]
+  rw [h]
 
 /--
   Remark 3.1.11.
   (These results can be proven either by a direct rewrite, or by using extensionality.)
 -/
-theorem SetTheory.Set.union_congr_right (A B B':Set) (h: B = B') : A ∪ B = A ∪ B' := by sorry
+theorem SetTheory.Set.union_congr_right (A B B':Set) (h: B = B') : A ∪ B = A ∪ B' := by
+  -- [Exercise solution]
+  rw [h]
 
 /-- Lemma 3.1.12 (Basic properties of unions, singletons) / Exercise 3.1.3 -/
 theorem SetTheory.Set.singleton_union_singleton (a b:Object) :
     ({a}:Set) ∪ ({b}:Set) = {a,b} := by
-  sorry
+  -- [Exercise solution]
+  ext x
+  simp only [mem_union, mem_singleton, mem_pair]
 
 /-- Lemma 3.1.12 (Basic properties of unions, commutativity) / Exercise 3.1.3 -/
-theorem SetTheory.Set.union_comm (A B:Set) : A ∪ B = B ∪ A := by sorry
+theorem SetTheory.Set.union_comm (A B:Set) : A ∪ B = B ∪ A := by
+  -- [Exercise solution]
+  ext x
+  simp only [mem_union]
+  tauto
 
 /-- Lemma 3.1.12 (Basic properties of unions, associativity) / Exercise 3.1.3 -/
 theorem SetTheory.Set.union_assoc (A B C:Set) : (A ∪ B) ∪ C = A ∪ (B ∪ C) := by
@@ -298,22 +377,38 @@ theorem SetTheory.Set.union_assoc (A B C:Set) : (A ∪ B) ∪ C = A ∪ (B ∪ C
       rw [mem_union]; tauto
     have : x ∈ B ∪ C := by rw [mem_union]; tauto
     rw [mem_union]; tauto
-  sorry
+  -- [Exercise solution]
+  intro hx; rw [mem_union] at hx
+  obtain case1 | case2 := hx
+  · have : x ∈ A ∪ B := by rw [mem_union]; tauto
+    rw [mem_union]; tauto
+  · rw [mem_union] at case2
+    obtain case2a | case2b := case2
+    · have : x ∈ A ∪ B := by rw [mem_union]; tauto
+      rw [mem_union]; tauto
+    · rw [mem_union]; tauto
 
 /-- Proposition 3.1.27(c) (Union idempotent). -/
 @[simp]
 theorem SetTheory.Set.union_self (A:Set) : A ∪ A = A := by
-  sorry
+  -- [Exercise solution]
+  ext x
+  simp only [mem_union]
+  tauto
 
 /-- Proposition 3.1.27(a) (Union with empty). -/
 @[simp]
 theorem SetTheory.Set.union_empty (A:Set) : A ∪ ∅ = A := by
-  sorry
+  -- [Exercise solution]
+  ext x
+  simp only [mem_union, not_mem_empty, or_false]
 
 /-- Proposition 3.1.27(a) (Empty with union). -/
 @[simp]
 theorem SetTheory.Set.empty_union (A:Set) : ∅ ∪ A = A := by
-  sorry
+  -- [Exercise solution]
+  ext x
+  simp only [mem_union, not_mem_empty, false_or]
 
 theorem SetTheory.Set.triple_eq (a b c:Object) : {a,b,c} = ({a}:Set) ∪ {b,c} := by
   rfl
@@ -345,15 +440,25 @@ theorem SetTheory.Set.subset_def (X Y:Set) : X ⊆ Y ↔ ∀ x, x ∈ X → x �
 theorem SetTheory.Set.ssubset_def (X Y:Set) : X ⊂ Y ↔ (X ⊆ Y ∧ X ≠ Y) := by rfl
 
 /-- Remark 3.1.15 -/
-theorem SetTheory.Set.subset_congr_left {A A' B:Set} (hAA':A = A') (hAB: A ⊆ B) : A' ⊆ B := by sorry
+theorem SetTheory.Set.subset_congr_left {A A' B:Set} (hAA':A = A') (hAB: A ⊆ B) : A' ⊆ B := by
+  -- [Exercise solution]
+  rw [← hAA']
+  exact hAB
 
 /-- Examples 3.1.16 (reflexivity) -/
 @[simp, refl]
-theorem SetTheory.Set.subset_self (A:Set) : A ⊆ A := by sorry
+theorem SetTheory.Set.subset_self (A:Set) : A ⊆ A := by
+  -- [Exercise solution]
+  intro x hx
+  exact hx
 
 /-- Examples 3.1.16 (the empty set is a subset) -/
 @[simp]
-theorem SetTheory.Set.empty_subset (A:Set) : ∅ ⊆ A := by sorry
+theorem SetTheory.Set.empty_subset (A:Set) : ∅ ⊆ A := by
+  -- [Exercise solution]
+  intro x hx
+  exfalso
+  exact not_mem_empty x hx
 
 /-- Proposition 3.1.17 (Partial ordering by set inclusion, transitivity) -/
 theorem SetTheory.Set.subset_trans {A B C:Set} (hAB:A ⊆ B) (hBC:B ⊆ C) : A ⊆ C := by
@@ -367,11 +472,25 @@ theorem SetTheory.Set.subset_trans {A B C:Set} (hAB:A ⊆ B) (hBC:B ⊆ C) : A �
 
 /-- Proposition 3.1.17 (Partial ordering by set inclusion, antisymmetry) -/
 theorem SetTheory.Set.subset_antisymm (A B:Set) (hAB:A ⊆ B) (hBA:B ⊆ A) : A = B := by
-  sorry
+  -- [Exercise solution]
+  ext x
+  constructor
+  · exact hAB x
+  · exact hBA x
 
 /-- Proposition 3.1.17 (Partial ordering by set inclusion, strict transitivity) -/
 theorem SetTheory.Set.ssubset_trans (A B C:Set) (hAB:A ⊂ B) (hBC:B ⊂ C) : A ⊂ C := by
-  sorry
+  -- [Exercise solution]
+  rw [ssubset_def] at hAB hBC ⊢
+  obtain ⟨hAB_sub, hAB_ne⟩ := hAB
+  obtain ⟨hBC_sub, hBC_ne⟩ := hBC
+  constructor
+  · exact subset_trans hAB_sub hBC_sub
+  · intro hAC
+    apply hAB_ne
+    apply subset_antisymm A B hAB_sub
+    rw [hAC]
+    exact hBC_sub
 
 
 /--
@@ -445,12 +564,27 @@ theorem SetTheory.Set.specification_axiom'' {A:Set} (P: A → Prop) (x:Object) :
   intro ⟨ h, hP ⟩
   simpa [←specification_axiom' P] using hP
 
-theorem SetTheory.Set.specify_subset {A:Set} (P: A → Prop) : A.specify P ⊆ A := by sorry
+theorem SetTheory.Set.specify_subset {A:Set} (P: A → Prop) : A.specify P ⊆ A := by
+  -- [Exercise solution]
+  intro x hx
+  exact specification_axiom hx
 
 /-- This exercise may require some understanding of how subtypes are implemented in Lean. -/
 theorem SetTheory.Set.specify_congr {A A':Set} (hAA':A = A') {P: A → Prop} {P': A' → Prop}
   (hPP': (x:Object) → (h:x ∈ A) → (h':x ∈ A') → P ⟨ x, h⟩ ↔ P' ⟨ x, h'⟩ ) :
-    A.specify P = A'.specify P' := by sorry
+    A.specify P = A'.specify P' := by
+  -- [Exercise solution]
+  ext x
+  simp only [specification_axiom'']
+  constructor
+  · rintro ⟨hxA, hP⟩
+    have hxA' : x ∈ A' := by rw [← hAA']; exact hxA
+    use hxA'
+    exact (hPP' x hxA hxA').mp hP
+  · rintro ⟨hxA', hP'⟩
+    have hxA : x ∈ A := by rw [hAA']; exact hxA'
+    use hxA
+    exact (hPP' x hxA hxA').mpr hP'
 
 instance SetTheory.Set.instIntersection : Inter Set where
   inter X Y := X.specify (fun x ↦ x.val ∈ Y)
@@ -481,43 +615,97 @@ theorem SetTheory.Set.mem_sdiff (x:Object) (X Y:Set) : x ∈ (X \ Y) ↔ (x ∈ 
   intro ⟨ hX, hY ⟩; exact (specification_axiom' (fun x ↦ x.val ∉ Y) ⟨ x, hX⟩ ).mpr hY
 
 /-- Proposition 3.1.27(d) / Exercise 3.1.6 -/
-theorem SetTheory.Set.inter_comm (A B:Set) : A ∩ B = B ∩ A := by sorry
+theorem SetTheory.Set.inter_comm (A B:Set) : A ∩ B = B ∩ A := by
+  -- [Exercise solution]
+  ext x
+  simp only [mem_inter]
+  tauto
 
 /-- Proposition 3.1.27(b) (Subset absorption). -/
-theorem SetTheory.Set.subset_union {A X: Set} (hAX: A ⊆ X) : A ∪ X = X := by sorry
+theorem SetTheory.Set.subset_union {A X: Set} (hAX: A ⊆ X) : A ∪ X = X := by
+  -- [Exercise solution]
+  ext x
+  simp only [mem_union]
+  constructor
+  · rintro (hxA | hxX)
+    · exact hAX x hxA
+    · exact hxX
+  · intro hxX
+    right
+    exact hxX
 
 /-- Proposition 3.1.27(b) (Union absorption). -/
-theorem SetTheory.Set.union_subset {A X: Set} (hAX: A ⊆ X) : X ∪ A = X := by sorry
+theorem SetTheory.Set.union_subset {A X: Set} (hAX: A ⊆ X) : X ∪ A = X := by
+  -- [Exercise solution]
+  rw [union_comm]
+  exact subset_union hAX
 
 /-- Proposition 3.1.27(c) (Intersection idempotent). -/
 @[simp]
 theorem SetTheory.Set.inter_self (A:Set) : A ∩ A = A := by
-  sorry
+  -- [Exercise solution]
+  ext x
+  simp only [mem_inter]
+  tauto
 
 /-- Proposition 3.1.27(e) -/
-theorem SetTheory.Set.inter_assoc (A B C:Set) : (A ∩ B) ∩ C = A ∩ (B ∩ C) := by sorry
+theorem SetTheory.Set.inter_assoc (A B C:Set) : (A ∩ B) ∩ C = A ∩ (B ∩ C) := by
+  -- [Exercise solution]
+  ext x
+  simp only [mem_inter]
+  tauto
 
 /-- Proposition 3.1.27(f) (Intersection distributes over union). -/
 theorem  SetTheory.Set.inter_union_distrib_left (A B C:Set) :
     A ∩ (B ∪ C) = (A ∩ B) ∪ (A ∩ C) := by
-  sorry
+  -- [Exercise solution]
+  ext x
+  simp only [mem_inter, mem_union]
+  tauto
 
 /-- Proposition 3.1.27(f) (Union distributes over intersection). -/
 theorem  SetTheory.Set.union_inter_distrib_left (A B C:Set) :
     A ∪ (B ∩ C) = (A ∪ B) ∩ (A ∪ C) := by
-  sorry
+  -- [Exercise solution]
+  ext x
+  simp only [mem_union, mem_inter]
+  tauto
 
 /-- Proposition 3.1.27(f) (Partition of a superset). -/
-theorem SetTheory.Set.union_compl {A X:Set} (hAX: A ⊆ X) : A ∪ (X \ A) = X := by sorry
+theorem SetTheory.Set.union_compl {A X:Set} (hAX: A ⊆ X) : A ∪ (X \ A) = X := by
+  -- [Exercise solution]
+  ext x
+  simp only [mem_union, mem_sdiff]
+  constructor
+  · rintro (hxA | ⟨hxX, _⟩)
+    · exact hAX x hxA
+    · exact hxX
+  · intro hxX
+    by_cases hxA : x ∈ A
+    · left; exact hxA
+    · right; exact ⟨hxX, hxA⟩
 
 /-- Proposition 3.1.27(f) (Disjoint intersection with complement). -/
-theorem SetTheory.Set.inter_compl {A X:Set} : A ∩ (X \ A) = ∅ := by sorry
+theorem SetTheory.Set.inter_compl {A X:Set} : A ∩ (X \ A) = ∅ := by
+  -- [Exercise solution]
+  rw [eq_empty_iff_forall_notMem]
+  intro x hx
+  simp only [mem_inter, mem_sdiff] at hx
+  exact hx.2.2 hx.1
 
 /-- Proposition 3.1.27(g) (Complement of a union). -/
-theorem SetTheory.Set.compl_union {A B X:Set} : X \ (A ∪ B) = (X \ A) ∩ (X \ B) := by sorry
+theorem SetTheory.Set.compl_union {A B X:Set} : X \ (A ∪ B) = (X \ A) ∩ (X \ B) := by
+  -- [Exercise solution]
+  ext x
+  simp only [mem_sdiff, mem_union, mem_inter]
+  tauto
 
 /-- Proposition 3.1.27(g) (Complement of an intersection). -/
-theorem SetTheory.Set.compl_inter {A B X:Set} : X \ (A ∩ B) = (X \ A) ∪ (X \ B) := by sorry
+theorem SetTheory.Set.compl_inter {A B X:Set} : X \ (A ∩ B) = (X \ A) ∪ (X \ B) := by
+  -- [Exercise solution]
+  ext x
+  simp only [mem_sdiff, mem_inter, mem_union]
+  tauto
 
 /-- Not from textbook: sets form a distributive lattice. -/
 instance SetTheory.Set.instDistribLattice : DistribLattice Set where
@@ -527,12 +715,40 @@ instance SetTheory.Set.instDistribLattice : DistribLattice Set where
   le_antisymm := subset_antisymm
   inf := (· ∩ ·)
   sup := (· ∪ ·)
-  le_sup_left := by sorry
-  le_sup_right := by sorry
-  sup_le := by sorry
-  inf_le_left := by sorry
-  inf_le_right := by sorry
-  le_inf := by sorry
+  le_sup_left := by
+    -- [Exercise solution]
+    intro X Y x hx
+    simp only [mem_union]
+    left
+    exact hx
+  le_sup_right := by
+    -- [Exercise solution]
+    intro X Y x hx
+    simp only [mem_union]
+    right
+    exact hx
+  sup_le := by
+    -- [Exercise solution]
+    intro X Y Z hXZ hYZ x hx
+    simp only [mem_union] at hx
+    rcases hx with hxX | hxY
+    · exact hXZ x hxX
+    · exact hYZ x hxY
+  inf_le_left := by
+    -- [Exercise solution]
+    intro X Y x hx
+    simp only [mem_inter] at hx
+    exact hx.1
+  inf_le_right := by
+    -- [Exercise solution]
+    intro X Y x hx
+    simp only [mem_inter] at hx
+    exact hx.2
+  le_inf := by
+    -- [Exercise solution]
+    intro X Y Z hXY hXZ x hx
+    simp only [mem_inter]
+    exact ⟨hXY x hx, hXZ x hx⟩
   le_sup_inf := by
     intro X Y Z; change (X ∪ Y) ∩ (X ∪ Z) ⊆ X ∪ (Y ∩ Z)
     rw [←union_inter_distrib_left]
@@ -713,7 +929,9 @@ example : ¬ Disjoint ({1, 2, 3}:Set) {2,3,4} := by
   rw [eq_empty_iff_forall_notMem] at h
   aesop
 
-example : Disjoint (∅:Set) ∅ := by sorry
+example : Disjoint (∅:Set) ∅ := by
+  -- [Exercise solution]
+  rw [disjoint_iff, inter_self]
 
 /-- Example 3.1.28 (Difference sets). -/
 
@@ -722,68 +940,181 @@ example : ({1, 2, 3, 4}:Set) \ {2,4,6} = {1, 3} := by
 
 /-- Example 3.1.30 -/
 example : ({3,5,9}:Set).replace (P := fun x y ↦ ∃ (n:ℕ), x.val = n ∧ y = (n+1:ℕ)) (by aesop)
-  = {4,6,10} := by sorry
+  = {4,6,10} := by
+  -- [Exercise solution]
+  ext y
+  simp only [replacement_axiom, mem_triple]
+  constructor
+  · rintro ⟨x, n, hxn, rfl⟩
+    have hx := x.property
+    simp only [mem_triple] at hx
+    rw [hxn] at hx
+    rcases hx with h3 | h5 | h9
+    · have : n = 3 := by simpa using h3
+      subst this; left; simp
+    · have : n = 5 := by simpa using h5
+      subst this; right; left; simp
+    · have : n = 9 := by simpa using h9
+      subst this; right; right; simp
+  · rintro (rfl | rfl | rfl)
+    · use ⟨3, by simp⟩, 3
+      simp
+    · use ⟨5, by simp⟩, 5
+      simp
+    · use ⟨9, by simp⟩, 9
+      simp
 
 /-- Example 3.1.31 -/
 example : ({3,5,9}:Set).replace (P := fun _ y ↦ y=1) (by aesop) = {1} := by
   ext; simp only [replacement_axiom]; aesop
 
 /-- Exercise 3.1.5.  One can use the {tactic}`tfae_have` and {tactic}`tfae_finish` tactics here. -/
-theorem SetTheory.Set.subset_tfae (A B:Set) : [A ⊆ B, A ∪ B = B, A ∩ B = A].TFAE := by sorry
+theorem SetTheory.Set.subset_tfae (A B:Set) : [A ⊆ B, A ∪ B = B, A ∩ B = A].TFAE := by
+  -- [Exercise solution]
+  tfae_have 1 → 2 := by
+    intro hAB
+    exact subset_union hAB
+  tfae_have 2 → 3 := by
+    intro h_union
+    ext x
+    simp only [mem_inter]
+    constructor
+    · intro hx; exact hx.1
+    · intro hxA
+      refine ⟨hxA, ?_⟩
+      rw [← h_union, mem_union]
+      left
+      exact hxA
+  tfae_have 3 → 1 := by
+    intro h_inter x hxA
+    rw [← h_inter, mem_inter] at hxA
+    exact hxA.2
+  tfae_finish
 
 /-- Exercise 3.1.7 (a) -/
 theorem SetTheory.Set.inter_subset_left (A B:Set) : A ∩ B ⊆ A := by
-  sorry
+  -- [Exercise solution]
+  intro x hx
+  rw [mem_inter] at hx
+  exact hx.1
 
 /-- Exercise 3.1.7 (b) -/
 theorem SetTheory.Set.inter_subset_right (A B:Set) : A ∩ B ⊆ B := by
-  sorry
+  -- [Exercise solution]
+  intro x hx
+  rw [mem_inter] at hx
+  exact hx.2
 
 /-- Exercise 3.1.7 (c) -/
 @[simp]
 theorem SetTheory.Set.subset_inter_iff (A B C:Set) : C ⊆ A ∩ B ↔ C ⊆ A ∧ C ⊆ B := by
-  sorry
+  -- [Exercise solution]
+  constructor
+  · intro h
+    constructor
+    · exact subset_trans h (inter_subset_left A B)
+    · exact subset_trans h (inter_subset_right A B)
+  · rintro ⟨hCA, hCB⟩ x hxC
+    rw [mem_inter]
+    exact ⟨hCA x hxC, hCB x hxC⟩
 
 /-- Exercise 3.1.7 (d) -/
 theorem SetTheory.Set.subset_union_left (A B:Set) : A ⊆ A ∪ B := by
-  sorry
+  -- [Exercise solution]
+  intro x hx
+  rw [mem_union]
+  left
+  exact hx
 
 /-- Exercise 3.1.7 (e) -/
 theorem SetTheory.Set.subset_union_right (A B:Set) : B ⊆ A ∪ B := by
-  sorry
+  -- [Exercise solution]
+  intro x hx
+  rw [mem_union]
+  right
+  exact hx
 
 /-- Exercise 3.1.7 (f) -/
 @[simp]
 theorem SetTheory.Set.union_subset_iff (A B C:Set) : A ∪ B ⊆ C ↔ A ⊆ C ∧ B ⊆ C := by
-  sorry
+  -- [Exercise solution]
+  constructor
+  · intro h
+    constructor
+    · exact subset_trans (subset_union_left A B) h
+    · exact subset_trans (subset_union_right A B) h
+  · rintro ⟨hAC, hBC⟩ x hx
+    rw [mem_union] at hx
+    rcases hx with hxA | hxB
+    · exact hAC x hxA
+    · exact hBC x hxB
 
 /-- Exercise 3.1.8 (a) -/
 @[simp]
-theorem SetTheory.Set.inter_union_cancel (A B:Set) : A ∩ (A ∪ B) = A := by sorry
+theorem SetTheory.Set.inter_union_cancel (A B:Set) : A ∩ (A ∪ B) = A := by
+  -- [Exercise solution]
+  apply subset_antisymm
+  · exact inter_subset_left A (A ∪ B)
+  · rw [subset_inter_iff]
+    exact ⟨subset_self A, subset_union_left A B⟩
 
 /-- Exercise 3.1.8 (b) -/
 @[simp]
-theorem SetTheory.Set.union_inter_cancel (A B:Set) : A ∪ (A ∩ B) = A := by sorry
+theorem SetTheory.Set.union_inter_cancel (A B:Set) : A ∪ (A ∩ B) = A := by
+  -- [Exercise solution]
+  apply subset_antisymm
+  · rw [union_subset_iff]
+    exact ⟨subset_self A, inter_subset_left A B⟩
+  · exact subset_union_left A (A ∩ B)
 
 /-- Exercise 3.1.9 (a) -/
 theorem SetTheory.Set.partition_left {A B X:Set} (h_union: A ∪ B = X) (h_inter: A ∩ B = ∅) :
-    A = X \ B := by sorry
+    A = X \ B := by
+  -- [Exercise solution]
+  ext x
+  simp only [mem_sdiff]
+  constructor
+  · intro hxA
+    constructor
+    · rw [← h_union, mem_union]
+      left
+      exact hxA
+    · intro hxB
+      have hx_inter : x ∈ A ∩ B := by rw [mem_inter]; exact ⟨hxA, hxB⟩
+      rw [h_inter] at hx_inter
+      exact not_mem_empty x hx_inter
+  · rintro ⟨hxX, hx_not_B⟩
+    rw [← h_union, mem_union] at hxX
+    rcases hxX with hxA | hxB
+    · exact hxA
+    · contradiction
 
 /-- Exercise 3.1.9 (b) -/
 theorem SetTheory.Set.partition_right {A B X:Set} (h_union: A ∪ B = X) (h_inter: A ∩ B = ∅) :
     B = X \ A := by
-  sorry
+  -- [Exercise solution]
+  rw [union_comm] at h_union
+  rw [inter_comm] at h_inter
+  exact partition_left h_union h_inter
 
 /--
   Exercise 3.1.10.
   You may find {name}`Function.onFun_apply` and the {tactic}`fin_cases` tactic useful.
 -/
 theorem SetTheory.Set.pairwise_disjoint (A B:Set) :
-    Pairwise (Function.onFun Disjoint ![A \ B, A ∩ B, B \ A]) := by sorry
+    Pairwise (Function.onFun Disjoint ![A \ B, A ∩ B, B \ A]) := by
+  -- [Exercise solution]
+  intro i j hij
+  rw [Function.onFun_apply, disjoint_iff, eq_empty_iff_forall_notMem]
+  intro x hx
+  fin_cases i <;> fin_cases j <;> simp_all <;> tauto
 
 /-- Exercise 3.1.10 -/
 theorem SetTheory.Set.union_eq_partition (A B:Set) : A ∪ B = (A \ B) ∪ (A ∩ B) ∪ (B \ A) := by
-  sorry
+  -- [Exercise solution]
+  ext x
+  simp only [mem_union, mem_sdiff, mem_inter]
+  tauto
 
 /--
   Exercise 3.1.11.
@@ -791,19 +1122,56 @@ theorem SetTheory.Set.union_eq_partition (A B:Set) : A ∪ B = (A \ B) ∪ (A �
   {name}`Set.specification_axiom'`, or anything built from them (like differences and intersections).
 -/
 theorem SetTheory.Set.specification_from_replacement {A:Set} {P: A → Prop} :
-    ∃ B, B ⊆ A ∧ ∀ x, x.val ∈ B ↔ P x := by sorry
+    ∃ B, B ⊆ A ∧ ∀ x, x.val ∈ B ↔ P x := by
+  -- [Exercise solution]
+  let Q : A → Object → Prop := fun x y ↦ P x ∧ y = x.val
+  have hQ : ∀ x y y', Q x y ∧ Q x y' → y = y' := by
+    rintro x y y' ⟨⟨_, rfl⟩, ⟨_, rfl⟩⟩
+    rfl
+  use A.replace hQ
+  constructor
+  · intro y hy
+    rw [replacement_axiom] at hy
+    obtain ⟨x, _, rfl⟩ := hy
+    exact x.property
+  · intro x
+    rw [replacement_axiom]
+    constructor
+    · rintro ⟨x', hPx', hx'⟩
+      have h_eq : x = x' := Subtype.ext hx'
+      rw [h_eq]
+      exact hPx'
+    · intro hPx
+      exact ⟨x, hPx, rfl⟩
 
 /-- Exercise 3.1.12 (unions) -/
 theorem SetTheory.Set.subset_union_subset {A B A' B':Set} (hA'A: A' ⊆ A) (hB'B: B' ⊆ B) :
-    A' ∪ B' ⊆ A ∪ B := by sorry
+    A' ∪ B' ⊆ A ∪ B := by
+  -- [Exercise solution]
+  rw [union_subset_iff]
+  constructor
+  · exact subset_trans hA'A (subset_union_left A B)
+  · exact subset_trans hB'B (subset_union_right A B)
 
 /-- Exercise 3.1.12 (intersections) -/
 theorem SetTheory.Set.subset_inter_subset {A B A' B':Set} (hA'A: A' ⊆ A) (hB'B: B' ⊆ B) :
-    A' ∩ B' ⊆ A ∩ B := by sorry
+    A' ∩ B' ⊆ A ∩ B := by
+  -- [Exercise solution]
+  rw [subset_inter_iff]
+  constructor
+  · exact subset_trans (inter_subset_left A' B') hA'A
+  · exact subset_trans (inter_subset_right A' B') hB'B
 
 /-- Exercise 3.1.12 (differences: a counterexample) -/
 theorem SetTheory.Set.subset_diff_subset_counter :
-    ∃ (A B A' B':Set), (A' ⊆ A) ∧ (B' ⊆ B) ∧ ¬ (A' \ B') ⊆ (A \ B) := by sorry
+    ∃ (A B A' B':Set), (A' ⊆ A) ∧ (B' ⊆ B) ∧ ¬ (A' \ B') ⊆ (A \ B) := by
+  -- [Exercise solution]
+  use {1}, {1}, {1}, ∅
+  refine ⟨subset_self {1}, empty_subset {1}, ?_⟩
+  intro h
+  have hmem : (1 : Object) ∈ ({1} : Set) \ ∅ := by simp
+  have hmem' := h 1 hmem
+  simp at hmem'
 
 /-
   Final part of Exercise 3.1.12: state and prove a reasonable substitute positive result for the
@@ -811,7 +1179,38 @@ theorem SetTheory.Set.subset_diff_subset_counter :
 -/
 
 /-- Exercise 3.1.13 -/
-theorem SetTheory.Set.singleton_iff (A:Set) (hA: A ≠ ∅) : (¬∃ B ⊂ A, B ≠ ∅) ↔ ∃ x, A = {x} := by sorry
+theorem SetTheory.Set.singleton_iff (A:Set) (hA: A ≠ ∅) : (¬∃ B ⊂ A, B ≠ ∅) ↔ ∃ x, A = {x} := by
+  -- [Exercise solution]
+  constructor
+  · intro h_no_proper
+    obtain ⟨x, hxA⟩ := nonempty_def hA
+    use x
+    by_contra h_ne
+    have h_sub : ({x} : Set) ⊂ A := by
+      rw [ssubset_def]
+      constructor
+      · intro y hy
+        rw [mem_singleton] at hy
+        rw [hy]
+        exact hxA
+      · exact Ne.symm h_ne
+    apply h_no_proper
+    refine ⟨{x}, h_sub, ?_⟩
+    apply nonempty_of_inhabited (x := x)
+    simp
+  · rintro ⟨x, rfl⟩ ⟨B, hBA, hB_ne⟩
+    obtain ⟨y, hyB⟩ := nonempty_def hB_ne
+    rw [ssubset_def] at hBA
+    obtain ⟨hB_sub, hB_neq⟩ := hBA
+    have hyA := hB_sub y hyB
+    rw [mem_singleton] at hyA
+    subst hyA
+    apply hB_neq
+    apply subset_antisymm B {y} hB_sub
+    intro z hz
+    rw [mem_singleton] at hz
+    rw [hz]
+    exact hyB
 
 
 /-
@@ -843,38 +1242,77 @@ theorem SetTheory.Set.mem_coe (X:Set) (x:Object) : x ∈ (X : _root_.Set Object)
   simp
 
 /-- Compatibility of the emptyset -/
-theorem SetTheory.Set.coe_empty : ((∅:Set) : _root_.Set Object) = ∅ := by sorry
+theorem SetTheory.Set.coe_empty : ((∅:Set) : _root_.Set Object) = ∅ := by
+  -- [Exercise solution]
+  ext x
+  simp [not_mem_empty]
 
 /-- Compatibility of subset -/
 theorem SetTheory.Set.coe_subset (X Y:Set) :
-    (X : _root_.Set Object) ⊆ (Y : _root_.Set Object) ↔ X ⊆ Y := by sorry
+    (X : _root_.Set Object) ⊆ (Y : _root_.Set Object) ↔ X ⊆ Y := by
+  -- [Exercise solution]
+  simp only [_root_.Set.subset_def, mem_coe, subset_def]
 
 theorem SetTheory.Set.coe_ssubset (X Y:Set) :
-    (X : _root_.Set Object) ⊂ (Y : _root_.Set Object) ↔ X ⊂ Y := by sorry
+    (X : _root_.Set Object) ⊂ (Y : _root_.Set Object) ↔ X ⊂ Y := by
+  -- [Exercise solution]
+  constructor
+  · rintro ⟨hsub, hnsub⟩
+    rw [ssubset_def, ← coe_subset]
+    refine ⟨hsub, ?_⟩
+    intro hXY
+    apply hnsub
+    rw [hXY]
+  · rintro ⟨hsub, hne⟩
+    rw [← coe_subset] at hsub
+    refine ⟨hsub, ?_⟩
+    intro hsub2
+    apply hne
+    rw [← coe_inj']
+    exact _root_.Set.Subset.antisymm hsub hsub2
 
 /-- Compatibility of singleton -/
-theorem SetTheory.Set.coe_singleton (x: Object) : (({x}:Set) : _root_.Set Object) = {x} := by sorry
+theorem SetTheory.Set.coe_singleton (x: Object) : (({x}:Set) : _root_.Set Object) = {x} := by
+  -- [Exercise solution]
+  ext y
+  simp [mem_singleton]
 
 /-- Compatibility of union -/
 theorem SetTheory.Set.coe_union (X Y: Set) :
-    ((X ∪ Y:Set) : _root_.Set Object) = (X : _root_.Set Object) ∪ (Y : _root_.Set Object) := by sorry
+    ((X ∪ Y:Set) : _root_.Set Object) = (X : _root_.Set Object) ∪ (Y : _root_.Set Object) := by
+  -- [Exercise solution]
+  ext x
+  simp [mem_union]
 
 /-- Compatibility of pair -/
-theorem SetTheory.Set.coe_pair (x y: Object) : (({x, y}:Set) : _root_.Set Object) = {x, y} := by sorry
+theorem SetTheory.Set.coe_pair (x y: Object) : (({x, y}:Set) : _root_.Set Object) = {x, y} := by
+  -- [Exercise solution]
+  ext z
+  simp
 
 /-- Compatibility of subtype -/
-theorem SetTheory.Set.coe_subtype (X: Set) :  (X : _root_.Set Object) = X.toSubtype := by sorry
+theorem SetTheory.Set.coe_subtype (X: Set) :  (X : _root_.Set Object) = X.toSubtype := by
+  -- [Exercise solution]
+  rfl
 
 /-- Compatibility of intersection -/
 theorem SetTheory.Set.coe_intersection (X Y: Set) :
-    ((X ∩ Y:Set) : _root_.Set Object) = (X : _root_.Set Object) ∩ (Y : _root_.Set Object) := by sorry
+    ((X ∩ Y:Set) : _root_.Set Object) = (X : _root_.Set Object) ∩ (Y : _root_.Set Object) := by
+  -- [Exercise solution]
+  ext x
+  simp [mem_inter]
 
 /-- Compatibility of set difference -/
 theorem SetTheory.Set.coe_diff (X Y: Set) :
-    ((X \ Y:Set) : _root_.Set Object) = (X : _root_.Set Object) \ (Y : _root_.Set Object) := by sorry
+    ((X \ Y:Set) : _root_.Set Object) = (X : _root_.Set Object) \ (Y : _root_.Set Object) := by
+  -- [Exercise solution]
+  ext x
+  simp [mem_sdiff]
 
 /-- Compatibility of disjointness -/
 theorem SetTheory.Set.coe_Disjoint (X Y: Set) :
-    Disjoint (X : _root_.Set Object) (Y : _root_.Set Object) ↔ Disjoint X Y := by sorry
+    Disjoint (X : _root_.Set Object) (Y : _root_.Set Object) ↔ Disjoint X Y := by
+  -- [Exercise solution]
+  rw [_root_.Set.disjoint_iff_inter_eq_empty, disjoint_iff, ← coe_intersection, ← coe_empty, coe_inj']
 
 end Chapter3

@@ -24,7 +24,12 @@ open Real
 
 abbrev Series.nonneg (s: Series) : Prop := ∀ n, s.seq n ≥ 0
 
-abbrev Series.partial_of_nonneg {s: Series} (h: s.nonneg) : Monotone s.partial := by sorry
+abbrev Series.partial_of_nonneg {s: Series} (h: s.nonneg) : Monotone s.partial := by
+  -- [Exercise solution]
+  intro a b hab
+  apply Finset.sum_le_sum_of_subset_of_nonneg (Finset.Icc_subset_Icc_right hab)
+  intro n _ _
+  exact h n
 
 /-- Proposition 7.3.1 -/
 theorem Series.converges_of_nonneg_iff {s: Series} (h: s.nonneg) : s.converges ↔ ∃ M, ∀ N, s.partial N ≤ M := by
@@ -65,18 +70,98 @@ theorem Series.sum_of_nonneg {s:Series} (hnon: s.nonneg) : 0 ≤ s.sum := by
   exact ge_of_tendsto' h.choose_spec (partial_nonneg hnon)
 
 /-- Corollary 7.3.2 (Comparison test) / Exercise 7.3.1 -/
-theorem Series.converges_of_le {s t: Series} (hm: s.m = t.m) (hcomp: ∀ n ≥ s.m, |s.seq n| ≤ t.seq n) (hconv : t.converges) : s.absConverges ∧ |s.sum| ≤ s.abs.sum ∧ s.abs.sum ≤ t.sum := by sorry
+theorem Series.converges_of_le {s t: Series} (hm: s.m = t.m) (hcomp: ∀ n ≥ s.m, |s.seq n| ≤ t.seq n) (hconv : t.converges) : s.absConverges ∧ |s.sum| ≤ s.abs.sum ∧ s.abs.sum ≤ t.sum := by
+  -- [Exercise solution]
+  have hs_nonneg : s.abs.nonneg := by
+    intro n
+    by_cases hn : n ≥ s.m <;> simp [hn]
+  have ht_nonneg : t.nonneg := by
+    intro n
+    by_cases hn : n ≥ s.m
+    · exact (abs_nonneg _).trans (hcomp n hn)
+    · rw [t.vanish n (hm ▸ lt_of_not_ge hn)]
+  have hpart : ∀ N, s.abs.partial N ≤ t.sum := by
+    intro N
+    have hle : s.abs.partial N ≤ t.partial N := by
+      simp only [Series.partial]
+      rw [← hm]
+      apply Finset.sum_le_sum
+      intro n hn
+      rw [Finset.mem_Icc] at hn
+      simp [hn.1, hcomp n hn.1]
+    exact hle.trans (partial_le_sum_of_nonneg ht_nonneg hconv N)
+  have habs : s.absConverges := (converges_of_nonneg_iff hs_nonneg).mpr ⟨t.sum, hpart⟩
+  exact ⟨habs, abs_le habs, sum_of_nonneg_lt hs_nonneg hpart⟩
 
-theorem Series.diverges_of_ge {s t: Series} (hm: s.m = t.m) (hcomp: ∀ n ≥ s.m, |s.seq n| ≤ t.seq n) (hdiv: ¬ s.absConverges) : t.diverges := by sorry
+theorem Series.diverges_of_ge {s t: Series} (hm: s.m = t.m) (hcomp: ∀ n ≥ s.m, |s.seq n| ≤ t.seq n) (hdiv: ¬ s.absConverges) : t.diverges := by
+  -- [Exercise solution]
+  intro hconv
+  exact hdiv (converges_of_le hm hcomp hconv).1
 
 /-- Lemma 7.3.3 (Geometric series) / Exercise 7.3.2 -/
-theorem Series.converges_geom {x: ℝ} (hx: |x| < 1) : (fun n ↦ x ^ n : Series).convergesTo (1 / (1 - x)) := by sorry
+theorem Series.converges_geom {x: ℝ} (hx: |x| < 1) : (fun n ↦ x ^ n : Series).convergesTo (1 / (1 - x)) := by
+  -- [Exercise solution]
+  have h1x : 1 - x ≠ 0 := sub_ne_zero.mpr (ne_of_gt (lt_of_le_of_lt (le_abs_self x) hx))
+  have hpart : ∀ N : ℤ, N ≥ 0 → (fun n ↦ x ^ n : Series).partial N = (1 - x ^ (N.toNat + 1)) / (1 - x) := by
+    intro N hN
+    simp only [Series.partial]
+    have hIcc : Finset.Icc (0:ℤ) N = Finset.image Int.ofNat (Finset.range (N.toNat + 1)) := by
+      ext k
+      simp only [Finset.mem_Icc, Finset.mem_image, Finset.mem_range, Int.ofNat_eq_natCast]
+      constructor
+      · intro ⟨hk0, hkN⟩
+        exact ⟨k.toNat, by omega, Int.toNat_of_nonneg hk0⟩
+      · rintro ⟨m, hm, rfl⟩
+        omega
+    rw [hIcc, Finset.sum_image (by intro a _ b _ h; exact Int.ofNat.inj h)]
+    simp only [Int.ofNat_eq_natCast, Nat.cast_nonneg, ↓reduceIte, Int.toNat_natCast]
+    apply eq_div_of_mul_eq h1x
+    rw [mul_comm, show 1 - x = -(x - 1) by ring, neg_mul, mul_geom_sum]
+    ring
+  have htend_nat : Filter.atTop.Tendsto (fun n : ℕ ↦ x ^ n) (nhds 0) :=
+    tendsto_pow_atTop_nhds_zero_of_abs_lt_one hx
+  have htend_idx : Filter.atTop.Tendsto (fun N : ℤ ↦ N.toNat + 1) Filter.atTop :=
+    Filter.tendsto_atTop_atTop.mpr (fun b ↦ ⟨(b : ℤ), fun a ha ↦ by omega⟩)
+  have htend_pow : Filter.atTop.Tendsto (fun N : ℤ ↦ x ^ (N.toNat + 1)) (nhds 0) :=
+    htend_nat.comp htend_idx
+  have htend_lim : Filter.atTop.Tendsto (fun N : ℤ ↦ (1 - x ^ (N.toNat + 1)) / (1 - x)) (nhds (1 / (1 - x))) := by
+    have hlim : (1 - (0 : ℝ)) / (1 - x) = 1 / (1 - x) := by ring
+    rw [← hlim]
+    exact (tendsto_const_nhds.sub htend_pow).div_const (1 - x)
+  exact htend_lim.congr' (Filter.eventually_ge_atTop 0 |>.mono fun N hN ↦ (hpart N hN).symm)
 
-theorem Series.absConverges_geom {x: ℝ} (hx: |x| < 1) : (fun n ↦ x ^ n : Series).absConverges := by sorry
+theorem Series.absConverges_geom {x: ℝ} (hx: |x| < 1) : (fun n ↦ x ^ n : Series).absConverges := by
+  -- [Exercise solution]
+  have heq : (fun n ↦ x ^ n : Series).abs = (fun n ↦ |x| ^ n : Series) := by
+    ext n
+    · rfl
+    · by_cases hn : n ≥ 0 <;> simp [hn, abs_pow]
+  rw [Series.absConverges, heq]
+  exact converges_of_convergesTo (converges_geom (by rwa [abs_abs]))
 
-theorem Series.diverges_geom {x: ℝ} (hx: |x| ≥ 1) : (fun n ↦ x ^ n : Series).diverges := by sorry
+theorem Series.diverges_geom {x: ℝ} (hx: |x| ≥ 1) : (fun n ↦ x ^ n : Series).diverges := by
+  -- [Exercise solution]
+  apply diverges_of_nodecay
+  intro hlim
+  obtain ⟨N, hN⟩ := (Metric.tendsto_atTop.mp hlim) 1 one_pos
+  set n : ℤ := max N 0
+  have hnN : n ≥ N := le_max_left N 0
+  have hn0 : n ≥ 0 := le_max_right N 0
+  have h1 : |(fun k ↦ x ^ k : Series).seq n| < 1 := by
+    simpa [Real.dist_eq] using hN n hnN
+  have h2 : 1 ≤ |(fun k ↦ x ^ k : Series).seq n| := by
+    simp only [hn0, ↓reduceIte, abs_pow]
+    exact one_le_pow₀ hx
+  linarith
 
-theorem Series.converges_geom_iff (x: ℝ) : (fun n ↦ x ^ n : Series).converges ↔ |x| < 1 := by sorry
+theorem Series.converges_geom_iff (x: ℝ) : (fun n ↦ x ^ n : Series).converges ↔ |x| < 1 := by
+  -- [Exercise solution]
+  constructor
+  · intro hconv
+    by_contra! hge
+    exact diverges_geom hge hconv
+  · intro hx
+    exact converges_of_convergesTo (converges_geom hx)
 
 /-- Proposition 7.3.4 (Cauchy criterion) -/
 theorem Series.cauchy_criterion {s:Series} (hm: s.m = 1) (hs:s.nonneg) (hmono: ∀ n ≥ 1, s.seq (n+1) ≤ s.seq n) : s.converges ↔ (fun k ↦ 2^k * s.seq (2^k): Series).converges := by
@@ -199,7 +284,33 @@ theorem Series.Basel_problem :  (mk' (m := 1) fun n ↦ 1 / (n:ℝ) ^ 2 : Series
   simpa [←Complex.ofReal_inj]
 
 /-- Exercise 7.3.3 -/
-theorem Series.nonneg_sum_zero {a:ℕ → ℝ} (ha: (a:Series).nonneg) (hconv: (a:Series).converges) : (a:Series).sum = 0 ↔ ∀ n, a n = 0 := by sorry
+theorem Series.nonneg_sum_zero {a:ℕ → ℝ} (ha: (a:Series).nonneg) (hconv: (a:Series).converges) : (a:Series).sum = 0 ↔ ∀ n, a n = 0 := by
+  -- [Exercise solution]
+  constructor
+  · intro hsum n
+    have hle_part : a n ≤ (a:Series).partial (n : ℤ) := by
+      rw [← Series.eval_coe a n]
+      exact Finset.single_le_sum (fun k _ ↦ ha k) (by simp)
+    have hle_sum : (a:Series).partial (n : ℤ) ≤ (a:Series).sum :=
+      partial_le_sum_of_nonneg ha hconv (n : ℤ)
+    have hnonneg : 0 ≤ a n := by
+      rw [← Series.eval_coe a n]
+      exact ha (n : ℤ)
+    linarith
+  · intro hzero
+    have hpart : ∀ N : ℤ, (a:Series).partial N = 0 := by
+      intro N
+      simp only [Series.partial]
+      apply Finset.sum_eq_zero
+      intro k hk
+      rw [Finset.mem_Icc] at hk
+      simp [hk.1, hzero]
+    have htend : (a:Series).convergesTo 0 := by
+      unfold Series.convergesTo
+      have : (a:Series).partial = fun _ ↦ 0 := funext hpart
+      rw [this]
+      exact tendsto_const_nhds
+    exact sum_of_converges htend
 
 
 end Chapter7

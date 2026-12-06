@@ -317,23 +317,229 @@ abbrev PosintDecimal.sum_digit (p q:PosintDecimal) (i:ℕ) : ℕ :=
   else
     p.digit i + q.digit i + (p.carry q) i - 10
 
+private theorem PosintDecimal.carry_le_one (p q : PosintDecimal) (i : ℕ) : p.carry q i ≤ 1 := by
+  cases i with
+  | zero => simp
+  | succ i =>
+    rw [carry_succ]
+    split_ifs <;> omega
+
+private theorem PosintDecimal.digit_eq_zero_of_le (p : PosintDecimal) {i : ℕ}
+    (hi : p.digits.length ≤ i) : (p.digit i : ℕ) = 0 := by
+  have hnot : ¬ i < p.digits.length := by omega
+  simp [digit, hnot]
+  rfl
+
 /-- Exercise B.1.1 -/
 theorem PosintDecimal.sum_digit_lt (p q:PosintDecimal) (i:ℕ) :
-  p.sum_digit q i < 10 := by sorry
+  p.sum_digit q i < 10 := by
+  -- [Exercise solution]
+  have hp : (p.digit i : ℕ) < 10 := (p.digit i).lt
+  have hq : (q.digit i : ℕ) < 10 := (q.digit i).lt
+  have hc : p.carry q i ≤ 1 := carry_le_one p q i
+  unfold sum_digit
+  split_ifs <;> omega
 
 /-- Define this number such that it satisfies the two following theorems. -/
-def PosintDecimal.sum_digit_top (p q:PosintDecimal) : ℕ := by sorry
+def PosintDecimal.sum_digit_top (p q:PosintDecimal) : ℕ :=
+  -- [Exercise solution]
+  let m := max p.digits.length q.digits.length
+  if p.carry q m = 0 then m - 1 else m
+
+private theorem PosintDecimal.le_sum_digit_top_add_one (p q : PosintDecimal) :
+    max p.digits.length q.digits.length ≤ p.sum_digit_top q + 1 := by
+  have hm : 1 ≤ max p.digits.length q.digits.length := by
+    have := p.length_pos
+    omega
+  unfold sum_digit_top
+  dsimp only
+  split_ifs <;> omega
+
+private theorem PosintDecimal.carry_top_add_one (p q : PosintDecimal) :
+    p.carry q (p.sum_digit_top q + 1) = 0 := by
+  unfold sum_digit_top
+  dsimp only
+  set m := max p.digits.length q.digits.length
+  have hm : 1 ≤ m := by
+    have := p.length_pos
+    omega
+  split_ifs with h
+  · have : m - 1 + 1 = m := by omega
+    rw [this]
+    exact h
+  · rw [carry_succ]
+    have hp0 : (p.digit m : ℕ) = 0 := digit_eq_zero_of_le p (le_max_left _ _)
+    have hq0 : (q.digit m : ℕ) = 0 := digit_eq_zero_of_le q (le_max_right _ _)
+    have hc : p.carry q m ≤ 1 := carry_le_one p q m
+    simp [hp0, hq0]
+    omega
 
 theorem PosintDecimal.leading_nonzero (p q:PosintDecimal) :
-    p.sum_digit q (p.sum_digit_top q) ≠ 0 := sorry
+    p.sum_digit q (p.sum_digit_top q) ≠ 0 := by
+  -- [Exercise solution]
+  unfold sum_digit_top
+  dsimp only
+  set m := max p.digits.length q.digits.length
+  have hm : 1 ≤ m := by
+    have := p.length_pos
+    omega
+  split_ifs with h
+  · have hlt : (p.digit (m - 1) : ℕ) + (q.digit (m - 1) : ℕ) + p.carry q (m - 1) < 10 := by
+      have hsucc := carry_succ p q (m - 1)
+      have hm1 : m - 1 + 1 = m := by omega
+      rw [hm1, h] at hsucc
+      by_contra! hge
+      simp [show ¬ ((p.digit (m - 1) : ℕ) + (q.digit (m - 1) : ℕ) + p.carry q (m - 1) < 10) by omega] at hsucc
+    have hpos : 0 < (p.digit (m - 1) : ℕ) + (q.digit (m - 1) : ℕ) + p.carry q (m - 1) := by
+      obtain hmax | hmax := le_total p.digits.length q.digits.length
+      · have hm_eq : m = q.digits.length := max_eq_right hmax
+        have hq_lt : m - 1 < q.digits.length := by omega
+        have hq_idx : q.digits.length - (m - 1) - 1 = 0 := by omega
+        have hq_nz : (q.digit (m - 1) : ℕ) ≠ 0 := by
+          simp only [digit, hq_lt, ↓reduceDIte, hq_idx]
+          have hhead : q.digits[0] = q.head := (List.head_eq_getElem q.nonempty).symm
+          rw [hhead]
+          exact q.head_ne_zero'
+        omega
+      · have hm_eq : m = p.digits.length := max_eq_left hmax
+        have hp_lt : m - 1 < p.digits.length := by omega
+        have hp_idx : p.digits.length - (m - 1) - 1 = 0 := by omega
+        have hp_nz : (p.digit (m - 1) : ℕ) ≠ 0 := by
+          simp only [digit, hp_lt, ↓reduceDIte, hp_idx]
+          have hhead : p.digits[0] = p.head := (List.head_eq_getElem p.nonempty).symm
+          rw [hhead]
+          exact p.head_ne_zero'
+        omega
+    unfold sum_digit
+    simp [hlt]
+    omega
+  · have hc1 : p.carry q m = 1 := by
+      have := carry_le_one p q m
+      omega
+    have hp0 : (p.digit m : ℕ) = 0 := digit_eq_zero_of_le p (le_max_left _ _)
+    have hq0 : (q.digit m : ℕ) = 0 := digit_eq_zero_of_le q (le_max_right _ _)
+    unfold sum_digit
+    simp [hp0, hq0, hc1]
 
 theorem PosintDecimal.out_of_range_eq_zero (p q:PosintDecimal) :
-    ∀ i > ↑(p.sum_digit_top q), p.sum_digit q i = 0 := sorry
+    ∀ i > ↑(p.sum_digit_top q), p.sum_digit q i = 0 := by
+  -- [Exercise solution]
+  have hcarry_ge : ∀ k : ℕ, p.carry q (p.sum_digit_top q + 1 + k) = 0 := by
+    intro k
+    induction k with
+    | zero => simpa using carry_top_add_one p q
+    | succ k ih =>
+      have hm := le_sum_digit_top_add_one p q
+      have hp0 : (p.digit (p.sum_digit_top q + 1 + k) : ℕ) = 0 :=
+        digit_eq_zero_of_le p (by omega)
+      have hq0 : (q.digit (p.sum_digit_top q + 1 + k) : ℕ) = 0 :=
+        digit_eq_zero_of_le q (by omega)
+      rw [show p.sum_digit_top q + 1 + (k + 1) = (p.sum_digit_top q + 1 + k) + 1 by omega]
+      rw [carry_succ, hp0, hq0, ih]
+      simp
+  intro i hi
+  have hm := le_sum_digit_top_add_one p q
+  have hp0 : (p.digit i : ℕ) = 0 := digit_eq_zero_of_le p (by omega)
+  have hq0 : (q.digit i : ℕ) = 0 := digit_eq_zero_of_le q (by omega)
+  have hc0 : p.carry q i = 0 := by
+    have hk : i = p.sum_digit_top q + 1 + (i - (p.sum_digit_top q + 1)) := by omega
+    rw [hk]
+    exact hcarry_ge _
+  unfold sum_digit
+  simp [hp0, hq0, hc0]
 
 def PosintDecimal.longAddition (p q : PosintDecimal) : PosintDecimal where
-  digits := sorry
-  nonempty := sorry
-  nonzero := sorry
+  digits :=
+    -- [Exercise solution]
+    List.ofFn (fun k : Fin (p.sum_digit_top q + 1) ↦
+      Digit.mk (p.sum_digit_lt q (p.sum_digit_top q - k)))
+  nonempty := by
+    -- [Exercise solution]
+    simp [List.ofFn_succ]
+  nonzero := by
+    -- [Exercise solution]
+    simp only [List.ofFn_succ, List.head_cons, ne_eq, Digit.inj, Digit.toNat_mk,
+      Fin.val_zero, Nat.sub_zero]
+    change p.sum_digit q (p.sum_digit_top q) ≠ 0
+    exact p.leading_nonzero q
+
+private theorem PosintDecimal.longAddition_digit (p q : PosintDecimal) (i : ℕ) :
+    (((p.longAddition q).digit i) : ℕ) = p.sum_digit q i := by
+  have hlen : (p.longAddition q).digits.length = p.sum_digit_top q + 1 := by
+    simp [longAddition]
+  by_cases hi : i < p.sum_digit_top q + 1
+  · have hi' : i < (p.longAddition q).digits.length := by omega
+    simp only [digit, hi', ↓reduceDIte]
+    trans ((List.ofFn (fun k : Fin (p.sum_digit_top q + 1) ↦
+        Digit.mk (p.sum_digit_lt q (p.sum_digit_top q - k))))[(p.longAddition q).digits.length - i - 1]'(by simp; omega) : ℕ)
+    · congr 1
+    · rw [List.getElem_ofFn]
+      simp only [Digit.toNat_mk]
+      congr 1
+      omega
+  · have hi' : ¬ i < (p.longAddition q).digits.length := by omega
+    simp only [digit, hi', ↓reduceDIte]
+    have hzero : p.sum_digit q i = 0 := p.out_of_range_eq_zero q i (by omega)
+    rw [hzero]
+    rfl
+
+private theorem PosintDecimal.toNat_eq_sum_range (r : PosintDecimal) {N : ℕ}
+    (hN : r.digits.length ≤ N) :
+    (r : ℕ) = ∑ i ∈ Finset.range N, (r.digit i : ℕ) * 10 ^ i := by
+  have h1 : (r : ℕ) = ∑ i : Fin r.digits.length, (r.digit i : ℕ) * 10 ^ (i : ℕ) := by
+    simp only [toNat, digit]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    simp [i.isLt, Nat.sub_right_comm]
+  rw [h1, Fin.sum_univ_eq_sum_range (fun i ↦ (r.digit i : ℕ) * 10 ^ i)]
+  refine Finset.sum_subset (Finset.range_mono hN) fun i _ hi ↦ ?_
+  simp only [Finset.mem_range, not_lt] at hi
+  simp [digit_eq_zero_of_le r hi]
+
+private theorem PosintDecimal.sum_digit_add_carry (p q : PosintDecimal) (n : ℕ) :
+    (∑ i ∈ Finset.range n, p.sum_digit q i * 10 ^ i) + p.carry q n * 10 ^ n =
+      (∑ i ∈ Finset.range n, (p.digit i : ℕ) * 10 ^ i) +
+        (∑ i ∈ Finset.range n, (q.digit i : ℕ) * 10 ^ i) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_succ]
+    have hstep : p.sum_digit q n + 10 * p.carry q (n + 1) =
+        (p.digit n : ℕ) + (q.digit n : ℕ) + p.carry q n := by
+      unfold sum_digit
+      rw [carry_succ]
+      split_ifs <;> omega
+    calc
+      (∑ i ∈ Finset.range n, p.sum_digit q i * 10 ^ i) + p.sum_digit q n * 10 ^ n +
+          p.carry q (n + 1) * 10 ^ (n + 1)
+        = (∑ i ∈ Finset.range n, p.sum_digit q i * 10 ^ i) +
+            (p.sum_digit q n + 10 * p.carry q (n + 1)) * 10 ^ n := by ring
+      _ = (∑ i ∈ Finset.range n, p.sum_digit q i * 10 ^ i) +
+            ((p.digit n : ℕ) + (q.digit n : ℕ) + p.carry q n) * 10 ^ n := by rw [hstep]
+      _ = ((∑ i ∈ Finset.range n, p.sum_digit q i * 10 ^ i) + p.carry q n * 10 ^ n) +
+            (p.digit n : ℕ) * 10 ^ n + (q.digit n : ℕ) * 10 ^ n := by ring
+      _ = (∑ i ∈ Finset.range n, (p.digit i : ℕ) * 10 ^ i) +
+            (∑ i ∈ Finset.range n, (q.digit i : ℕ) * 10 ^ i) +
+            (p.digit n : ℕ) * 10 ^ n + (q.digit n : ℕ) * 10 ^ n := by rw [ih]
+      _ = ((∑ i ∈ Finset.range n, (p.digit i : ℕ) * 10 ^ i) + (p.digit n : ℕ) * 10 ^ n) +
+            ((∑ i ∈ Finset.range n, (q.digit i : ℕ) * 10 ^ i) + (q.digit n : ℕ) * 10 ^ n) := by ring
 
 theorem PosintDecimal.sum_eq (p q:PosintDecimal) (i:ℕ) :
-    (((p.longAddition q).digit i):ℕ) = p.sum_digit q i ∧ (p.longAddition q:ℕ) = p + q := by sorry
+    (((p.longAddition q).digit i):ℕ) = p.sum_digit q i ∧ (p.longAddition q:ℕ) = p + q := by
+  -- [Exercise solution]
+  constructor
+  · exact longAddition_digit p q i
+  · set N := p.sum_digit_top q + 1
+    have hmax := le_sum_digit_top_add_one p q
+    have hp_len : p.digits.length ≤ N := le_trans (le_max_left _ _) hmax
+    have hq_len : q.digits.length ≤ N := le_trans (le_max_right _ _) hmax
+    have hadd_len : (p.longAddition q).digits.length ≤ N := by simp [longAddition, N]
+    rw [toNat_eq_sum_range (p.longAddition q) hadd_len]
+    rw [toNat_eq_sum_range p hp_len, toNat_eq_sum_range q hq_len]
+    have hcongr : ∑ j ∈ Finset.range N, ((p.longAddition q).digit j : ℕ) * 10 ^ j =
+        ∑ j ∈ Finset.range N, p.sum_digit q j * 10 ^ j := by
+      refine Finset.sum_congr rfl fun j _ ↦ ?_
+      rw [longAddition_digit]
+    rw [hcongr]
+    have hsum := sum_digit_add_carry p q N
+    rw [carry_top_add_one p q, zero_mul, add_zero] at hsum
+    exact hsum

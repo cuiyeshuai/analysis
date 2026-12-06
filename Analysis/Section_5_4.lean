@@ -83,38 +83,162 @@ theorem Real.isNeg_def (x:Real) :
     IsNeg x ↔ ∃ a:ℕ → ℚ, BoundedAwayNeg a ∧ (a:Sequence).IsCauchy ∧ x = LIM a := by rfl
 
 /-- Proposition 5.4.4 (basic properties of positive reals) / Exercise 5.4.1 -/
-theorem Real.trichotomous (x:Real) : x = 0 ∨ x.IsPos ∨ x.IsNeg := by sorry
+theorem Real.trichotomous (x:Real) : x = 0 ∨ x.IsPos ∨ x.IsNeg := by
+  -- [Exercise solution]
+  by_cases hx : x = 0
+  · exact Or.inl hx
+  right
+  obtain ⟨a, ha_cauchy, ha_baz, hx_eq⟩ := boundedAwayZero_of_nonzero hx
+  obtain ⟨c, hc_pos, ha_bound⟩ := ha_baz
+  obtain ⟨N, hN⟩ := (Sequence.IsCauchy.coe a).mp ha_cauchy c hc_pos
+  set b : ℕ → ℚ := fun n ↦ if n < N then a N else a n
+  have hab : Sequence.Equiv a b := by
+    rw [Sequence.equiv_iff]
+    intro ε hε
+    use N
+    intro n hn
+    have hnot : ¬(n < N) := by omega
+    simp [b, hnot]
+    exact le_of_lt hε
+  have hb_cauchy : (b:Sequence).IsCauchy := (Sequence.isCauchy_of_equiv hab).mp ha_cauchy
+  have hx_b : x = LIM b := by
+    rw [hx_eq, LIM_eq_LIM ha_cauchy hb_cauchy]
+    exact hab
+  have hN_abs := ha_bound N
+  obtain hN_neg | hN_pos := le_abs'.mp hN_abs
+  · right
+    have hN_neg' : a N ≤ -c := by linarith
+    refine ⟨b, ⟨c, hc_pos, ?_⟩, hb_cauchy, hx_b⟩
+    intro n
+    by_cases hn : n < N
+    · simp [b, hn]; exact hN_neg'
+    · simp [b, hn]
+      have hdist : |a N - a n| ≤ c := hN N (le_refl N) n (by omega)
+      obtain h_neg | h_pos := le_abs'.mp (ha_bound n)
+      · linarith
+      · have : |a N - a n| ≥ 2 * c := by
+          calc
+            2 * c ≤ -(a N - a n) := by linarith
+            _ ≤ |a N - a n| := neg_le_abs _
+        linarith
+  · left
+    refine ⟨b, ⟨c, hc_pos, ?_⟩, hb_cauchy, hx_b⟩
+    intro n
+    by_cases hn : n < N
+    · simp [b, hn]; exact hN_pos
+    · simp [b, hn]
+      have hdist : |a N - a n| ≤ c := hN N (le_refl N) n (by omega)
+      obtain h_neg | h_pos := le_abs'.mp (ha_bound n)
+      · have : |a N - a n| ≥ 2 * c := by
+          calc
+            2 * c ≤ a N - a n := by linarith
+            _ ≤ |a N - a n| := le_abs_self _
+        linarith
+      · exact h_pos
 
 /-- Proposition 5.4.4 (basic properties of positive reals) / Exercise 5.4.1 -/
-theorem Real.not_zero_pos (x:Real) : ¬(x = 0 ∧ x.IsPos) := by sorry
+theorem Real.not_zero_pos (x:Real) : ¬(x = 0 ∧ x.IsPos) := by
+  -- [Exercise solution]
+  rintro ⟨rfl, a, ha_pos, ha_cauchy, ha_lim⟩
+  have ha_baz : BoundedAwayZero a := BoundedAwayZero.boundedAwayPos ha_pos
+  have hne : LIM a ≠ 0 := lim_of_boundedAwayZero ha_baz ha_cauchy
+  exact hne ha_lim.symm
 
 theorem Real.nonzero_of_pos {x:Real} (hx: x.IsPos) : x ≠ 0 := by
   have := not_zero_pos x
   simpa [hx] using this
 
 /-- Proposition 5.4.4 (basic properties of positive reals) / Exercise 5.4.1 -/
-theorem Real.not_zero_neg (x:Real) : ¬(x = 0 ∧ x.IsNeg) := by sorry
+theorem Real.not_zero_neg (x:Real) : ¬(x = 0 ∧ x.IsNeg) := by
+  -- [Exercise solution]
+  rintro ⟨rfl, a, ha_neg, ha_cauchy, ha_lim⟩
+  have ha_baz : BoundedAwayZero a := BoundedAwayZero.boundedAwayNeg ha_neg
+  have hne : LIM a ≠ 0 := lim_of_boundedAwayZero ha_baz ha_cauchy
+  exact hne ha_lim.symm
 
 theorem Real.nonzero_of_neg {x:Real} (hx: x.IsNeg) : x ≠ 0 := by
   have := not_zero_neg x
   simpa [hx] using this
 
 /-- Proposition 5.4.4 (basic properties of positive reals) / Exercise 5.4.1 -/
-theorem Real.not_pos_neg (x:Real) : ¬(x.IsPos ∧ x.IsNeg) := by sorry
+theorem Real.not_pos_neg (x:Real) : ¬(x.IsPos ∧ x.IsNeg) := by
+  -- [Exercise solution]
+  rintro ⟨⟨a, ⟨c₁, hc₁, ha_pos⟩, ha_cauchy, ha_lim⟩, ⟨b, ⟨c₂, hc₂, hb_neg⟩, hb_cauchy, hb_lim⟩⟩
+  have heq : LIM a = LIM b := ha_lim.symm.trans hb_lim
+  rw [LIM_eq_LIM ha_cauchy hb_cauchy, Sequence.equiv_iff] at heq
+  obtain ⟨N, hN⟩ := heq c₁ hc₁
+  have h1 := ha_pos N
+  have h2 := hb_neg N
+  have h3 := hN N (le_refl N)
+  have h4 : c₁ + c₂ ≤ |a N - b N| := by
+    calc
+      c₁ + c₂ ≤ a N - b N := by linarith
+      _ ≤ |a N - b N| := le_abs_self _
+  linarith
 
 /-- Proposition 5.4.4 (basic properties of positive reals) / Exercise 5.4.1 -/
 @[simp]
-theorem Real.neg_iff_pos_of_neg (x:Real) : x.IsNeg ↔ (-x).IsPos := by sorry
+theorem Real.neg_iff_pos_of_neg (x:Real) : x.IsNeg ↔ (-x).IsPos := by
+  -- [Exercise solution]
+  constructor
+  · rintro ⟨a, ⟨c, hc, ha_neg⟩, ha_cauchy, hx_eq⟩
+    refine ⟨-a, ⟨c, hc, ?_⟩, Sequence.IsCauchy.neg a ha_cauchy, ?_⟩
+    · intro n
+      simp only [Pi.neg_apply]
+      linarith [ha_neg n]
+    · rw [← neg_LIM a ha_cauchy, ← hx_eq]
+  · rintro ⟨a, ⟨c, hc, ha_pos⟩, ha_cauchy, hnx_eq⟩
+    refine ⟨-a, ⟨c, hc, ?_⟩, Sequence.IsCauchy.neg a ha_cauchy, ?_⟩
+    · intro n
+      simp only [Pi.neg_apply]
+      linarith [ha_pos n]
+    · rw [← neg_LIM a ha_cauchy, ← hnx_eq, neg_neg]
 
 /-- Proposition 5.4.4 (basic properties of positive reals) / Exercise 5.4.1 -/
-theorem Real.pos_add {x y:Real} (hx: x.IsPos) (hy: y.IsPos) : (x+y).IsPos := by sorry
+theorem Real.pos_add {x y:Real} (hx: x.IsPos) (hy: y.IsPos) : (x+y).IsPos := by
+  -- [Exercise solution]
+  obtain ⟨a, ⟨c₁, hc₁, ha_pos⟩, ha_cauchy, rfl⟩ := hx
+  obtain ⟨b, ⟨c₂, hc₂, hb_pos⟩, hb_cauchy, rfl⟩ := hy
+  refine ⟨a + b, ⟨c₁ + c₂, by linarith, ?_⟩, Sequence.IsCauchy.add ha_cauchy hb_cauchy, ?_⟩
+  · intro n
+    simp only [Pi.add_apply]
+    linarith [ha_pos n, hb_pos n]
+  · exact LIM_add ha_cauchy hb_cauchy
 
 /-- Proposition 5.4.4 (basic properties of positive reals) / Exercise 5.4.1 -/
-theorem Real.pos_mul {x y:Real} (hx: x.IsPos) (hy: y.IsPos) : (x*y).IsPos := by sorry
+theorem Real.pos_mul {x y:Real} (hx: x.IsPos) (hy: y.IsPos) : (x*y).IsPos := by
+  -- [Exercise solution]
+  obtain ⟨a, ⟨c₁, hc₁, ha_pos⟩, ha_cauchy, rfl⟩ := hx
+  obtain ⟨b, ⟨c₂, hc₂, hb_pos⟩, hb_cauchy, rfl⟩ := hy
+  refine ⟨a * b, ⟨c₁ * c₂, by positivity, ?_⟩, Sequence.IsCauchy.mul ha_cauchy hb_cauchy, ?_⟩
+  · intro n
+    simp only [Pi.mul_apply]
+    nlinarith [ha_pos n, hb_pos n]
+  · exact LIM_mul ha_cauchy hb_cauchy
 
-theorem Real.pos_of_coe (q:ℚ) : (q:Real).IsPos ↔ q > 0 := by sorry
+theorem Real.pos_of_coe (q:ℚ) : (q:Real).IsPos ↔ q > 0 := by
+  -- [Exercise solution]
+  constructor
+  · intro hpos
+    by_contra! hq
+    obtain hq_eq | hq_lt := eq_or_lt_of_le hq
+    · subst hq_eq
+      have h0 : ((0:ℚ):Real) = 0 := rfl
+      rw [h0] at hpos
+      exact not_zero_pos 0 ⟨rfl, hpos⟩
+    · have hneg_pos : ((-q:ℚ):Real).IsPos := by
+        refine ⟨fun _ ↦ -q, ⟨-q, by linarith, fun _ ↦ le_refl _⟩, Sequence.IsCauchy.const _, ?_⟩
+        exact ratCast_def (-q)
+      rw [← neg_ratCast, ← neg_iff_pos_of_neg] at hneg_pos
+      exact not_pos_neg (q:Real) ⟨hpos, hneg_pos⟩
+  · intro hq
+    refine ⟨fun _ ↦ q, ⟨q, hq, fun _ ↦ le_refl _⟩, Sequence.IsCauchy.const q, ?_⟩
+    exact ratCast_def q
 
-theorem Real.neg_of_coe (q:ℚ) : (q:Real).IsNeg ↔ q < 0 := by sorry
+theorem Real.neg_of_coe (q:ℚ) : (q:Real).IsNeg ↔ q < 0 := by
+  -- [Exercise solution]
+  rw [neg_iff_pos_of_neg, neg_ratCast, pos_of_coe]
+  constructor <;> intro h <;> linarith
 
 open Classical in
 /-- Need to use classical logic here because {name}`IsPos` and {name}`IsNeg` are not decidable -/
@@ -149,46 +273,99 @@ instance Real.instLE : LE Real where
 theorem Real.lt_iff (x y:Real) : x < y ↔ (x-y).IsNeg := by rfl
 theorem Real.le_iff (x y:Real) : x ≤ y ↔ (x < y) ∨ (x = y) := by rfl
 
-theorem Real.gt_iff (x y:Real) : x > y ↔ (x-y).IsPos := by sorry
-theorem Real.ge_iff (x y:Real) : x ≥ y ↔ (x > y) ∨ (x = y) := by sorry
+theorem Real.gt_iff (x y:Real) : x > y ↔ (x-y).IsPos := by
+  -- [Exercise solution]
+  change y < x ↔ (x - y).IsPos
+  rw [lt_iff, neg_iff_pos_of_neg]
+  have h : -(y - x) = x - y := by ring
+  rw [h]
+theorem Real.ge_iff (x y:Real) : x ≥ y ↔ (x > y) ∨ (x = y) := by
+  -- [Exercise solution]
+  change y ≤ x ↔ (y < x) ∨ (x = y)
+  rw [le_iff, eq_comm]
 
-theorem Real.lt_of_coe (q q':ℚ): q < q' ↔ (q:Real) < (q':Real) := by sorry
+theorem Real.lt_of_coe (q q':ℚ): q < q' ↔ (q:Real) < (q':Real) := by
+  -- [Exercise solution]
+  rw [lt_iff, ratCast_sub, neg_of_coe]
+  constructor <;> intro h <;> linarith
 
 theorem Real.gt_of_coe (q q':ℚ): q > q' ↔ (q:Real) > (q':Real) := Real.lt_of_coe _ _
 
-theorem Real.isPos_iff (x:Real) : x.IsPos ↔ x > 0 := by sorry
-theorem Real.isNeg_iff (x:Real) : x.IsNeg ↔ x < 0 := by sorry
+theorem Real.isPos_iff (x:Real) : x.IsPos ↔ x > 0 := by
+  -- [Exercise solution]
+  rw [gt_iff, sub_zero]
+theorem Real.isNeg_iff (x:Real) : x.IsNeg ↔ x < 0 := by
+  -- [Exercise solution]
+  rw [lt_iff, sub_zero]
 
 /-- Proposition 5.4.7(a) (order trichotomy) / Exercise 5.4.2 -/
-theorem Real.trichotomous' (x y:Real) : x > y ∨ x < y ∨ x = y := by sorry
+theorem Real.trichotomous' (x y:Real) : x > y ∨ x < y ∨ x = y := by
+  -- [Exercise solution]
+  obtain h | h | h := trichotomous (x - y)
+  · right; right; exact sub_eq_zero.mp h
+  · left; rwa [gt_iff]
+  · right; left; rwa [lt_iff]
 
 /-- Proposition 5.4.7(a) (order trichotomy) / Exercise 5.4.2 -/
-theorem Real.not_gt_and_lt (x y:Real) : ¬ (x > y ∧ x < y):= by sorry
+theorem Real.not_gt_and_lt (x y:Real) : ¬ (x > y ∧ x < y):= by
+  -- [Exercise solution]
+  rw [gt_iff, lt_iff]
+  exact not_pos_neg (x - y)
 
 /-- Proposition 5.4.7(a) (order trichotomy) / Exercise 5.4.2 -/
-theorem Real.not_gt_and_eq (x y:Real) : ¬ (x > y ∧ x = y):= by sorry
+theorem Real.not_gt_and_eq (x y:Real) : ¬ (x > y ∧ x = y):= by
+  -- [Exercise solution]
+  rintro ⟨hgt, rfl⟩
+  rw [gt_iff, sub_self] at hgt
+  exact not_zero_pos 0 ⟨rfl, hgt⟩
 
 /-- Proposition 5.4.7(a) (order trichotomy) / Exercise 5.4.2 -/
-theorem Real.not_lt_and_eq (x y:Real) : ¬ (x < y ∧ x = y):= by sorry
+theorem Real.not_lt_and_eq (x y:Real) : ¬ (x < y ∧ x = y):= by
+  -- [Exercise solution]
+  rintro ⟨hlt, rfl⟩
+  rw [lt_iff, sub_self] at hlt
+  exact not_zero_neg 0 ⟨rfl, hlt⟩
 
 /-- Proposition 5.4.7(b) (order is anti-symmetric) / Exercise 5.4.2 -/
-theorem Real.antisymm (x y:Real) : x < y ↔ y > x := by sorry
+theorem Real.antisymm (x y:Real) : x < y ↔ y > x := by
+  -- [Exercise solution]
+  rfl
 
 /-- Proposition 5.4.7(c) (order is transitive) / Exercise 5.4.2 -/
-theorem Real.lt_trans {x y z:Real} (hxy: x < y) (hyz: y < z) : x < z := by sorry
+theorem Real.lt_trans {x y z:Real} (hxy: x < y) (hyz: y < z) : x < z := by
+  -- [Exercise solution]
+  rw [antisymm, gt_iff] at hxy hyz ⊢
+  have hsum : ((z - y) + (y - x)).IsPos := pos_add hyz hxy
+  have heq : (z - y) + (y - x) = z - x := by ring
+  rwa [heq] at hsum
 
 /-- Proposition 5.4.7(d) (addition preserves order) / Exercise 5.4.2 -/
-theorem Real.add_lt_add_right {x y:Real} (z:Real) (hxy: x < y) : x + z < y + z := by sorry
+theorem Real.add_lt_add_right {x y:Real} (z:Real) (hxy: x < y) : x + z < y + z := by
+  -- [Exercise solution]
+  rw [lt_iff] at hxy ⊢
+  have heq : (x + z) - (y + z) = x - y := by ring
+  rwa [heq]
 
 /-- Proposition 5.4.7(e) (positive multiplication preserves order) / Exercise 5.4.2 -/
 theorem Real.mul_lt_mul_right {x y z:Real} (hxy: x < y) (hz: z.IsPos) : x * z < y * z := by
   rw [antisymm, gt_iff] at hxy ⊢; convert pos_mul hxy hz using 1; ring
 
 /-- Proposition 5.4.7(e) (positive multiplication preserves order) / Exercise 5.4.2 -/
-theorem Real.mul_le_mul_left {x y z:Real} (hxy: x ≤ y) (hz: z.IsPos) : z * x ≤ z * y := by sorry
+theorem Real.mul_le_mul_left {x y z:Real} (hxy: x ≤ y) (hz: z.IsPos) : z * x ≤ z * y := by
+  -- [Exercise solution]
+  rw [le_iff] at hxy ⊢
+  obtain hlt | rfl := hxy
+  · left
+    rw [mul_comm z x, mul_comm z y]
+    exact mul_lt_mul_right hlt hz
+  · right; rfl
 
 theorem Real.mul_pos_neg {x y:Real} (hx: x.IsPos) (hy: y.IsNeg) : (x * y).IsNeg := by
-  sorry
+  -- [Exercise solution]
+  rw [neg_iff_pos_of_neg] at hy ⊢
+  have heq : -(x * y) = x * (-y) := by ring
+  rw [heq]
+  exact pos_mul hx hy
 
 open Classical in
 /--
@@ -196,18 +373,78 @@ open Classical in
   and so classical logic is required to impose decidability.
 -/
 noncomputable instance Real.instLinearOrder : LinearOrder Real where
-  le_refl := sorry
-  le_trans := sorry
-  lt_iff_le_not_ge := sorry
-  le_antisymm := sorry
-  le_total := sorry
+  le_refl := by
+    -- [Exercise solution]
+    intro x
+    rw [le_iff]
+    right; rfl
+  le_trans := by
+    -- [Exercise solution]
+    intro x y z hxy hyz
+    rw [le_iff] at hxy hyz ⊢
+    obtain hxy | rfl := hxy
+    · obtain hyz | rfl := hyz
+      · left; exact lt_trans hxy hyz
+      · left; exact hxy
+    · exact hyz
+  lt_iff_le_not_ge := by
+    -- [Exercise solution]
+    intro x y
+    rw [le_iff, le_iff]
+    constructor
+    · intro hxy
+      refine ⟨Or.inl hxy, ?_⟩
+      rintro (hyx | heq)
+      · exact not_gt_and_lt x y ⟨hyx, hxy⟩
+      · exact not_lt_and_eq x y ⟨hxy, heq.symm⟩
+    · rintro ⟨hxy | rfl, hnot⟩
+      · exact hxy
+      · exfalso; exact hnot (Or.inr rfl)
+  le_antisymm := by
+    -- [Exercise solution]
+    intro x y hxy hyx
+    rw [le_iff] at hxy hyx
+    obtain hxy | rfl := hxy
+    · obtain hyx | rfl := hyx
+      · exfalso; exact not_gt_and_lt x y ⟨hyx, hxy⟩
+      · rfl
+    · rfl
+  le_total := by
+    -- [Exercise solution]
+    intro x y
+    rw [le_iff, le_iff]
+    obtain hgt | hlt | heq := trichotomous' x y
+    · right; left; exact hgt
+    · left; left; exact hlt
+    · left; right; exact heq
   toDecidableLE := Classical.decRel _
 
 /--
   (Not from textbook) {name}`LinearOrder`s come with a definition of absolute value {lean (type := "Real → Real")}`(|·|)`.
   Show that it agrees with our earlier definition.
 -/
-theorem Real.abs_eq_abs (x:Real) : |x| = abs x := by sorry
+theorem Real.abs_eq_abs (x:Real) : |x| = abs x := by
+  -- [Exercise solution]
+  change max x (-x) = abs x
+  obtain rfl | hx | hx := trichotomous x
+  · rw [neg_zero, max_self, abs_of_zero]
+  · have hle : -x ≤ x := by
+      left
+      rw [lt_iff]
+      have hpos : (x + x).IsPos := pos_add hx hx
+      rw [neg_iff_pos_of_neg]
+      have heq : -(-x - x) = x + x := by ring
+      rwa [heq]
+    rw [max_eq_left hle, abs_of_pos x hx]
+  · have hle : x ≤ -x := by
+      left
+      rw [lt_iff]
+      have hnx : (-x).IsPos := (neg_iff_pos_of_neg x).mp hx
+      have hpos : ((-x) + (-x)).IsPos := pos_add hnx hnx
+      rw [neg_iff_pos_of_neg]
+      have heq : -(x - -x) = (-x) + (-x) := by ring
+      rwa [heq]
+    rw [max_eq_right hle, abs_of_neg x hx]
 
 /-- Proposition 5.4.8 -/
 theorem Real.inv_of_pos {x:Real} (hx: x.IsPos) : x⁻¹.IsPos := by
@@ -223,7 +460,10 @@ theorem Real.inv_of_pos {x:Real} (hx: x.IsPos) : x⁻¹.IsPos := by
   have trich := trichotomous x⁻¹
   simpa [hinv_non, hnonneg] using trich
 
-theorem Real.div_of_pos {x y:Real} (hx: x.IsPos) (hy: y.IsPos) : (x/y).IsPos := by sorry
+theorem Real.div_of_pos {x y:Real} (hx: x.IsPos) (hy: y.IsPos) : (x/y).IsPos := by
+  -- [Exercise solution]
+  rw [div_eq]
+  exact pos_mul hx (inv_of_pos hy)
 
 theorem Real.inv_of_gt {x y:Real} (hx: x.IsPos) (hy: y.IsPos) (hxy: x > y) : x⁻¹ < y⁻¹ := by
   observe hxnon: x ≠ 0
@@ -239,12 +479,53 @@ theorem Real.inv_of_gt {x y:Real} (hx: x.IsPos) (hy: y.IsPos) (hxy: x > y) : x�
 
 /-- (Not from textbook) {name}`Real` has the structure of a strict ordered ring. -/
 instance Real.instIsStrictOrderedRing : IsStrictOrderedRing Real where
-  add_le_add_left := by sorry
-  add_le_add_right := by sorry
-  mul_lt_mul_of_pos_left := by sorry
-  mul_lt_mul_of_pos_right := by sorry
-  le_of_add_le_add_left := by sorry
-  zero_le_one := by sorry
+  add_le_add_left := by
+    -- [Exercise solution]
+    intro a b hab c
+    rw [le_iff] at hab ⊢
+    obtain hlt | rfl := hab
+    · left
+      exact add_lt_add_right c hlt
+    · right; rfl
+  add_le_add_right := by
+    -- [Exercise solution]
+    intro a b hab c
+    rw [le_iff] at hab ⊢
+    obtain hlt | rfl := hab
+    · left
+      rw [add_comm c a, add_comm c b]
+      exact add_lt_add_right c hlt
+    · right; rfl
+  mul_lt_mul_of_pos_left := by
+    -- [Exercise solution]
+    intro a ha b c hbc
+    have ha' : a.IsPos := (isPos_iff a).mpr ha
+    rw [mul_comm a b, mul_comm a c]
+    exact mul_lt_mul_right hbc ha'
+  mul_lt_mul_of_pos_right := by
+    -- [Exercise solution]
+    intro a ha b c hbc
+    have ha' : a.IsPos := (isPos_iff a).mpr ha
+    exact mul_lt_mul_right hbc ha'
+  le_of_add_le_add_left := by
+    -- [Exercise solution]
+    intro a b c h
+    rw [le_iff] at h ⊢
+    obtain hlt | heq := h
+    · left
+      have hlt' := add_lt_add_right (-a) hlt
+      have hb : a + b + -a = b := by ring
+      have hc : a + c + -a = c := by ring
+      rwa [hb, hc] at hlt'
+    · right
+      exact add_left_cancel heq
+  zero_le_one := by
+    -- [Exercise solution]
+    rw [le_iff]
+    left
+    change (1:Real) > 0
+    rw [← isPos_iff, show (1:Real) = ((1:ℚ):Real) by rfl, pos_of_coe]
+    norm_num
 
 /-- Proposition 5.4.9 (The non-negative reals are closed) -/
 theorem Real.LIM_of_nonneg {a: ℕ → ℚ} (ha: ∀ n, a n ≥ 0) (hcauchy: (a:Sequence).IsCauchy) :
@@ -283,7 +564,27 @@ theorem Real.LIM_mono_fail :
     ∧ ¬LIM a > LIM b := by
   use (fun n ↦ 1 + 1/((n:ℚ) + 1))
   use (fun n ↦ 1 - 1/((n:ℚ) + 1))
-  sorry
+  -- [Exercise solution]
+  have hc1 : ((fun n:ℕ ↦ (1:ℚ) + 1/((n:ℚ) + 1)):Sequence).IsCauchy :=
+    (Sequence.IsCauchy.const 1).add Sequence.IsCauchy.harmonic'
+  have hc2 : ((fun n:ℕ ↦ (1:ℚ) - 1/((n:ℚ) + 1)):Sequence).IsCauchy :=
+    (Sequence.IsCauchy.const 1).sub Sequence.IsCauchy.harmonic'
+  refine ⟨hc1, hc2, ?_, ?_⟩
+  · intro n
+    have hpos : (0:ℚ) < 1 / ((n:ℚ) + 1) := by positivity
+    linarith
+  · have h1 : LIM (fun n:ℕ ↦ (1:ℚ) + 1/((n:ℚ) + 1)) = 1 := by
+      change LIM ((fun _:ℕ ↦ (1:ℚ)) + (fun n:ℕ ↦ 1/((n:ℚ) + 1))) = 1
+      rw [← LIM_add (Sequence.IsCauchy.const 1) Sequence.IsCauchy.harmonic']
+      rw [← ratCast_def 1, LIM.harmonic, add_zero]
+      rfl
+    have h2 : LIM (fun n:ℕ ↦ (1:ℚ) - 1/((n:ℚ) + 1)) = 1 := by
+      change LIM ((fun _:ℕ ↦ (1:ℚ)) - (fun n:ℕ ↦ 1/((n:ℚ) + 1))) = 1
+      rw [← LIM_sub (Sequence.IsCauchy.const 1) Sequence.IsCauchy.harmonic']
+      rw [← ratCast_def 1, LIM.harmonic, sub_zero]
+      rfl
+    rw [h1, h2]
+    exact lt_irrefl 1
 
 /-- Proposition 5.4.12 (Bounding reals by rationals) -/
 theorem Real.exists_rat_le_and_nat_gt {x:Real} (hx: x.IsPos) :
@@ -321,80 +622,337 @@ theorem Real.le_mul {ε:Real} (hε: ε.IsPos) (x:Real) : ∃ M:ℕ, M > 0 ∧ M 
   use 1; simp_all [isPos_iff]; linarith
 
 /-- Proposition 5.4.14 / Exercise 5.4.5 -/
-theorem Real.rat_between {x y:Real} (hxy: x < y) : ∃ q:ℚ, x < (q:Real) ∧ (q:Real) < y := by sorry
+theorem Real.rat_between {x y:Real} (hxy: x < y) : ∃ q:ℚ, x < (q:Real) ∧ (q:Real) < y := by
+  -- [Exercise solution]
+  have hdiff : (y - x).IsPos := (gt_iff y x).mp hxy
+  obtain ⟨M, hM_pos, hM_gt⟩ := le_mul hdiff 1
+  have hM_real_pos : (0:Real) < (M:Real) := by
+    have : (0:ℚ) < (M:ℚ) := Nat.cast_pos.mpr hM_pos
+    exact (lt_of_coe 0 M).mp this
+  set z : Real := (M:Real) * x
+  obtain ⟨K, hK_nonneg⟩ : ∃ K : ℕ, 0 ≤ z + (K:Real) := by
+    by_cases hz : 0 ≤ z
+    · exact ⟨0, by simp [hz]⟩
+    · have hnz : (-z).IsPos := by
+        rw [isPos_iff]
+        linarith
+      obtain ⟨K, hK⟩ := (exists_rat_le_and_nat_gt hnz).2
+      exact ⟨K, by linarith⟩
+  obtain ⟨U, hU_gt⟩ : ∃ U : ℕ, z + (K:Real) < (U:Real) := by
+    obtain hz | hz | hz := trichotomous (z + (K:Real))
+    · exact ⟨1, by rw [hz]; exact zero_lt_one⟩
+    · exact (exists_rat_le_and_nat_gt hz).2
+    · exfalso; rw [isNeg_iff] at hz; linarith
+  classical
+  set P : ℕ → Prop := fun m ↦ z + (K:Real) < (m:Real)
+  have h_ex : ∃ m, P m := ⟨U, hU_gt⟩
+  set m := Nat.find h_ex
+  have hm_lt : z + (K:Real) < (m:Real) := Nat.find_spec h_ex
+  have hm_pos : 0 < m := by
+    by_contra hm0
+    have hm_eq : m = 0 := by omega
+    rw [hm_eq] at hm_lt
+    simp only [Nat.cast_zero] at hm_lt
+    linarith
+  have hm_pred : ¬ P (m - 1) := Nat.find_min h_ex (Nat.sub_lt hm_pos Nat.one_pos)
+  have hm_le : ((m - 1 : ℕ) : Real) ≤ z + (K:Real) := not_lt.mp hm_pred
+  have hm_cast : ((m - 1 : ℕ) : Real) = (m : Real) - 1 := by
+    have : (m : ℕ) = (m - 1) + 1 := by omega
+    conv_rhs => rw [this]
+    push_cast
+    ring
+  rw [hm_cast] at hm_le
+  set n : ℤ := (m : ℤ) - 1 - (K : ℤ)
+  have hn_le : (n : Real) ≤ z := by
+    have : (n : Real) = (m : Real) - 1 - (K : Real) := by push_cast [n]; ring
+    linarith
+  have hn_lt : z < (n : Real) + 1 := by
+    have : (n : Real) = (m : Real) - 1 - (K : Real) := by push_cast [n]; ring
+    linarith
+  set q : ℚ := ((n : ℚ) + 1) / (M : ℚ)
+  have hM_q_ne : (M : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hM_pos)
+  have hMq : (M : Real) * (q : Real) = (n : Real) + 1 := by
+    change ((M : ℚ) : Real) * (q : Real) = (n : Real) + 1
+    rw [ratCast_mul]
+    have hq_eq : (M : ℚ) * q = (n : ℚ) + 1 := by
+      simp [q]
+      field_simp [hM_q_ne]
+    rw [hq_eq, ← ratCast_add]
+    rfl
+  refine ⟨q, ?_, ?_⟩
+  · have hmul : (M : Real) * x < (M : Real) * (q : Real) := by
+      rw [hMq]; exact hn_lt
+    exact lt_of_mul_lt_mul_left hmul hM_real_pos.le
+  · have hmul : (M : Real) * (q : Real) < (M : Real) * y := by
+      rw [hMq]
+      have h1 : (n : Real) + 1 ≤ (M : Real) * x + 1 := by linarith
+      have h2 : (M : Real) * x + 1 < (M : Real) * x + (M : Real) * (y - x) := by linarith
+      have h3 : (M : Real) * x + (M : Real) * (y - x) = (M : Real) * y := by ring
+      linarith
+    exact lt_of_mul_lt_mul_left hmul hM_real_pos.le
 
 /-- Exercise 5.4.3 -/
-theorem Real.floor_exist (x:Real) : ∃! n:ℤ, (n:Real) ≤ x ∧ x < (n:Real)+1 := by sorry
+theorem Real.floor_exist (x:Real) : ∃! n:ℤ, (n:Real) ≤ x ∧ x < (n:Real)+1 := by
+  -- [Exercise solution]
+  obtain ⟨K, hK_nonneg⟩ : ∃ K : ℕ, 0 ≤ x + (K:Real) := by
+    by_cases hx : 0 ≤ x
+    · exact ⟨0, by simp [hx]⟩
+    · have hnx : (-x).IsPos := by
+        rw [isPos_iff]
+        linarith
+      obtain ⟨K, hK⟩ := (exists_rat_le_and_nat_gt hnx).2
+      exact ⟨K, by linarith⟩
+  obtain ⟨U, hU_gt⟩ : ∃ U : ℕ, x + (K:Real) < (U:Real) := by
+    obtain h0 | hp | hn := trichotomous (x + (K:Real))
+    · exact ⟨1, by rw [h0]; exact zero_lt_one⟩
+    · exact (exists_rat_le_and_nat_gt hp).2
+    · exfalso; rw [isNeg_iff] at hn; linarith
+  classical
+  set P : ℕ → Prop := fun m ↦ x + (K:Real) < (m:Real)
+  have h_ex : ∃ m, P m := ⟨U, hU_gt⟩
+  set m := Nat.find h_ex
+  have hm_lt : x + (K:Real) < (m:Real) := Nat.find_spec h_ex
+  have hm_pos : 0 < m := by
+    by_contra hm0
+    have hm_eq : m = 0 := by omega
+    rw [hm_eq] at hm_lt
+    simp only [Nat.cast_zero] at hm_lt
+    linarith
+  have hm_pred : ¬ P (m - 1) := Nat.find_min h_ex (Nat.sub_lt hm_pos Nat.one_pos)
+  have hm_le : ((m - 1 : ℕ) : Real) ≤ x + (K:Real) := not_lt.mp hm_pred
+  have hm_cast : ((m - 1 : ℕ) : Real) = (m : Real) - 1 := by
+    have : (m : ℕ) = (m - 1) + 1 := by omega
+    conv_rhs => rw [this]
+    push_cast
+    ring
+  rw [hm_cast] at hm_le
+  set n : ℤ := (m : ℤ) - 1 - (K : ℤ)
+  have hn_cast : (n : Real) = (m : Real) - 1 - (K : Real) := by push_cast [n]; ring
+  refine ⟨n, ⟨by linarith, by linarith⟩, ?_⟩
+  rintro n' ⟨hn'_le, hn'_lt⟩
+  have h1 : (n' : Real) < (n : Real) + 1 := by linarith
+  have h2 : (n : Real) < (n' : Real) + 1 := by linarith
+  have h1' : (n' : ℚ) < (n : ℚ) + 1 := by
+    rw [lt_of_coe, ← ratCast_add]
+    exact h1
+  have h2' : (n : ℚ) < (n' : ℚ) + 1 := by
+    rw [lt_of_coe, ← ratCast_add]
+    exact h2
+  have h1'' : n' < n + 1 := by exact_mod_cast h1'
+  have h2'' : n < n' + 1 := by exact_mod_cast h2'
+  omega
 
 /-- Exercise 5.4.4 -/
-theorem Real.exist_inv_nat_le {x:Real} (hx: x.IsPos) : ∃ N:ℤ, N>0 ∧ (N:Real)⁻¹ < x := by sorry
+theorem Real.exist_inv_nat_le {x:Real} (hx: x.IsPos) : ∃ N:ℤ, N>0 ∧ (N:Real)⁻¹ < x := by
+  -- [Exercise solution]
+  obtain ⟨M, hM_pos, hM_gt⟩ := le_mul hx 1
+  refine ⟨(M : ℤ), by omega, ?_⟩
+  have hM_real_pos : (0 : Real) < (M : Real) := by
+    have : (0 : ℚ) < (M : ℚ) := Nat.cast_pos.mpr hM_pos
+    exact (lt_of_coe 0 M).mp this
+  have hM_inv_pos : ((M : Real)⁻¹).IsPos := inv_of_pos ((isPos_iff _).mpr hM_real_pos)
+  have hmul := mul_lt_mul_right hM_gt hM_inv_pos
+  have hM_ne : (M : Real) ≠ 0 := ne_of_gt hM_real_pos
+  have hlhs : 1 * (M : Real)⁻¹ = ((M : ℤ) : Real)⁻¹ := by
+    push_cast
+    ring
+  have hrhs : (M : Real) * x * (M : Real)⁻¹ = x := by
+    calc
+      (M : Real) * x * (M : Real)⁻¹ = ((M : Real) * (M : Real)⁻¹) * x := by ring
+      _ = 1 * x := by rw [self_mul_inv hM_ne]
+      _ = x := one_mul x
+  rw [hlhs, hrhs] at hmul
+  exact hmul
 
 /-- Exercise 5.4.6 (a) -/
-theorem Real.dist_lt_iff (ε x y:Real) : |x-y| < ε ↔ y-ε < x ∧ x < y+ε := by sorry
+theorem Real.dist_lt_iff (ε x y:Real) : |x-y| < ε ↔ y-ε < x ∧ x < y+ε := by
+  -- [Exercise solution]
+  rw [abs_lt]
+  constructor <;> intro ⟨h1, h2⟩ <;> constructor <;> linarith
 
 /-- Exercise 5.4.6 (b) -/
-theorem Real.dist_le_iff (ε x y:Real) : |x-y| ≤ ε ↔ y-ε ≤ x ∧ x ≤ y+ε := by sorry
+theorem Real.dist_le_iff (ε x y:Real) : |x-y| ≤ ε ↔ y-ε ≤ x ∧ x ≤ y+ε := by
+  -- [Exercise solution]
+  rw [abs_le]
+  constructor <;> intro ⟨h1, h2⟩ <;> constructor <;> linarith
 
 /-- Exercise 5.4.7 (a) -/
-theorem Real.le_add_eps_iff (x y:Real) : (∀ ε > 0, x ≤ y+ε) ↔ x ≤ y := by sorry
+theorem Real.le_add_eps_iff (x y:Real) : (∀ ε > 0, x ≤ y+ε) ↔ x ≤ y := by
+  -- [Exercise solution]
+  constructor
+  · intro h
+    by_contra! hyx
+    have hε : (x - y) / 2 > 0 := by linarith
+    have hbound := h ((x - y) / 2) hε
+    linarith
+  · intro hxy ε hε
+    linarith
 
 /-- Exercise 5.4.7 (b) -/
-theorem Real.dist_le_eps_iff (x y:Real) : (∀ ε > 0, |x-y| ≤ ε) ↔ x = y := by sorry
+theorem Real.dist_le_eps_iff (x y:Real) : (∀ ε > 0, |x-y| ≤ ε) ↔ x = y := by
+  -- [Exercise solution]
+  constructor
+  · intro h
+    have hxy : x ≤ y := by
+      rw [← le_add_eps_iff]
+      intro ε hε
+      have h1 : x - y ≤ |x - y| := le_abs_self (x - y)
+      have h2 := h ε hε
+      linarith
+    have hyx : y ≤ x := by
+      rw [← le_add_eps_iff]
+      intro ε hε
+      have h1 : y - x ≤ |x - y| := by
+        rw [abs_sub_comm]
+        exact le_abs_self (y - x)
+      have h2 := h ε hε
+      linarith
+    exact le_antisymm hxy hyx
+  · rintro rfl ε hε
+    simp
+    linarith
 
 /-- Exercise 5.4.8 (a) -/
 theorem Real.LIM_of_le {x:Real} {a:ℕ → ℚ} (hcauchy: (a:Sequence).IsCauchy) (h: ∀ n, a n ≤ x) :
-    LIM a ≤ x := by sorry
+    LIM a ≤ x := by
+  -- [Exercise solution]
+  by_contra! hlt
+  obtain ⟨q, hxq, hqlim⟩ := rat_between hlt
+  have hle : ∀ n, a n ≤ q := by
+    intro n
+    have han : (a n : Real) < (q : Real) := lt_of_le_of_lt (h n) hxq
+    exact le_of_lt ((lt_of_coe (a n) q).mpr han)
+  have hlim_le : LIM a ≤ LIM (fun _ ↦ q) := LIM_mono hcauchy (Sequence.IsCauchy.const q) hle
+  rw [← ratCast_def q] at hlim_le
+  linarith
 
 /-- Exercise 5.4.8 (b) -/
 theorem Real.LIM_of_ge {x:Real} {a:ℕ → ℚ} (hcauchy: (a:Sequence).IsCauchy) (h: ∀ n, a n ≥ x) :
-    LIM a ≥ x := by sorry
+    LIM a ≥ x := by
+  -- [Exercise solution]
+  have hneg : ∀ n, ((-a) n : Real) ≤ -x := by
+    intro n
+    simp only [Pi.neg_apply]
+    rw [← neg_ratCast]
+    linarith [h n]
+  have hle := LIM_of_le (Sequence.IsCauchy.neg a hcauchy) hneg
+  rw [← neg_LIM a hcauchy] at hle
+  linarith
 
 theorem Real.max_eq (x y:Real) : max x y = if x ≥ y then x else y := max_def' x y
 
 theorem Real.min_eq (x y:Real) : min x y = if x ≤ y then x else y := rfl
 
 /-- Exercise 5.4.9 (a) -/
-theorem Real.neg_max (x y:Real) : max x y = - min (-x) (-y) := by sorry
+theorem Real.neg_max (x y:Real) : max x y = - min (-x) (-y) := by
+  -- [Exercise solution]
+  rw [max_eq, min_eq]
+  split_ifs <;> linarith
 
 /-- Exercise 5.4.9 (b) -/
-theorem Real.neg_min (x y:Real) : min x y = - max (-x) (-y) := by sorry
+theorem Real.neg_min (x y:Real) : min x y = - max (-x) (-y) := by
+  -- [Exercise solution]
+  rw [min_eq, max_eq]
+  split_ifs <;> linarith
 
 /-- Exercise 5.4.9 (c) -/
-theorem Real.max_comm (x y:Real) : max x y = max y x := by sorry
+theorem Real.max_comm (x y:Real) : max x y = max y x := by
+  -- [Exercise solution]
+  rw [max_eq, max_eq]
+  split_ifs <;> linarith
 
 /-- Exercise 5.4.9 (d) -/
-theorem Real.max_self (x:Real) : max x x = x := by sorry
+theorem Real.max_self (x:Real) : max x x = x := by
+  -- [Exercise solution]
+  rw [max_eq]
+  simp
 
 /-- Exercise 5.4.9 (e) -/
-theorem Real.max_add (x y z:Real) : max (x + z) (y + z) = max x y + z := by sorry
+theorem Real.max_add (x y z:Real) : max (x + z) (y + z) = max x y + z := by
+  -- [Exercise solution]
+  rw [max_eq, max_eq]
+  split_ifs <;> linarith
 
 /-- Exercise 5.4.9 (f) -/
 theorem Real.max_mul (x y :Real) {z:Real} (hz: z.IsPos) : max (x * z) (y * z) = max x y * z := by
-  sorry
+  -- [Exercise solution]
+  rw [isPos_iff] at hz
+  rw [max_eq, max_eq]
+  by_cases h : x ≥ y
+  · have hmul : x * z ≥ y * z := mul_le_mul_of_nonneg_right h hz.le
+    simp [h, hmul]
+  · have hlt : x < y := lt_of_not_ge h
+    have hmul : ¬ (x * z ≥ y * z) := not_le_of_gt (mul_lt_mul_of_pos_right hlt hz)
+    simp [h, hmul]
 /- Additional exercise (after 5.4.9 (f)): What happens if z is negative? -/
 
 /-- Exercise 5.4.9 (g) -/
-theorem Real.min_comm (x y:Real) : min x y = min y x := by sorry
+theorem Real.min_comm (x y:Real) : min x y = min y x := by
+  -- [Exercise solution]
+  rw [min_eq, min_eq]
+  split_ifs <;> linarith
 
 /-- Exercise 5.4.9 (h) -/
-theorem Real.min_self (x:Real) : min x x = x := by sorry
+theorem Real.min_self (x:Real) : min x x = x := by
+  -- [Exercise solution]
+  rw [min_eq]
+  simp
 
 /-- Exercise 5.4.9 (i) -/
-theorem Real.min_add (x y z:Real) : min (x + z) (y + z) = min x y + z := by sorry
+theorem Real.min_add (x y z:Real) : min (x + z) (y + z) = min x y + z := by
+  -- [Exercise solution]
+  rw [min_eq, min_eq]
+  split_ifs <;> linarith
 
 /-- Exercise 5.4.9 (j) -/
 theorem Real.min_mul (x y :Real) {z:Real} (hz: z.IsPos) : min (x * z) (y * z) = min x y * z := by
-  sorry
+  -- [Exercise solution]
+  rw [isPos_iff] at hz
+  rw [min_eq, min_eq]
+  by_cases h : x ≤ y
+  · have hmul : x * z ≤ y * z := mul_le_mul_of_nonneg_right h hz.le
+    simp [h, hmul]
+  · have hlt : y < x := lt_of_not_ge h
+    have hmul : ¬ (x * z ≤ y * z) := not_le_of_gt (mul_lt_mul_of_pos_right hlt hz)
+    simp [h, hmul]
 
 /-- Exercise 5.4.9 (k) -/
-theorem Real.inv_max {x y :Real} (hx:x.IsPos) (hy:y.IsPos) : (max x y)⁻¹ = min x⁻¹ y⁻¹ := by sorry
+theorem Real.inv_max {x y :Real} (hx:x.IsPos) (hy:y.IsPos) : (max x y)⁻¹ = min x⁻¹ y⁻¹ := by
+  -- [Exercise solution]
+  rw [max_eq, min_eq]
+  by_cases h : x ≥ y
+  · have hinv : x⁻¹ ≤ y⁻¹ := by
+      obtain hlt | heq := lt_or_eq_of_le h
+      · exact le_of_lt (inv_of_gt hx hy hlt)
+      · rw [heq]
+    simp [h, hinv]
+  · have hlt : y > x := lt_of_not_ge h
+    have hinv : ¬ (x⁻¹ ≤ y⁻¹) := not_le_of_gt (inv_of_gt hy hx hlt)
+    simp [h, hinv]
 
 /-- Exercise 5.4.9 (l) -/
-theorem Real.inv_min {x y :Real} (hx:x.IsPos) (hy:y.IsPos) : (min x y)⁻¹ = max x⁻¹ y⁻¹ := by sorry
+theorem Real.inv_min {x y :Real} (hx:x.IsPos) (hy:y.IsPos) : (min x y)⁻¹ = max x⁻¹ y⁻¹ := by
+  -- [Exercise solution]
+  rw [min_eq, max_eq]
+  by_cases h : x ≤ y
+  · have hinv : x⁻¹ ≥ y⁻¹ := by
+      obtain hlt | heq := lt_or_eq_of_le h
+      · exact le_of_lt (inv_of_gt hy hx hlt)
+      · rw [heq]
+    simp [h, hinv]
+  · have hlt : x > y := lt_of_not_ge h
+    have hinv : ¬ (x⁻¹ ≥ y⁻¹) := not_le_of_gt (inv_of_gt hx hy hlt)
+    simp [h, hinv]
 
 /-- Not from textbook: the rationals map as an ordered ring homomorphism into the reals. -/
 abbrev Real.ratCast_ordered_hom : ℚ →+*o Real where
   toRingHom := ratCast_hom
-  monotone' := by sorry
+  monotone' := by
+    -- [Exercise solution]
+    intro q q' hqq'
+    obtain hlt | rfl := lt_or_eq_of_le hqq'
+    · left
+      exact (lt_of_coe q q').mp hlt
+    · right; rfl
 
 end Chapter5

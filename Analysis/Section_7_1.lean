@@ -56,42 +56,99 @@ theorem sum_of_nonempty {n m:ℤ} (h: n ≥ m-1) (a: ℤ → ℝ) :
   . infer_instance
   simp
 
-example (a: ℤ → ℝ) (m:ℤ) : ∑ i ∈ Icc m (m-2), a i = 0 := by sorry
+example (a: ℤ → ℝ) (m:ℤ) : ∑ i ∈ Icc m (m-2), a i = 0 := by
+  -- [Exercise solution]
+  apply sum_of_empty
+  omega
 
-example (a: ℤ → ℝ) (m:ℤ) : ∑ i ∈ Icc m (m-1), a i = 0 := by sorry
+example (a: ℤ → ℝ) (m:ℤ) : ∑ i ∈ Icc m (m-1), a i = 0 := by
+  -- [Exercise solution]
+  apply sum_of_empty
+  omega
 
-example (a: ℤ → ℝ) (m:ℤ) : ∑ i ∈ Icc m m, a i = a m := by sorry
+example (a: ℤ → ℝ) (m:ℤ) : ∑ i ∈ Icc m m, a i = a m := by
+  -- [Exercise solution]
+  have h := sum_of_nonempty (n := m - 1) (m := m) (by omega) a
+  simp only [sub_add_cancel] at h
+  rw [h, sum_of_empty (by omega), zero_add]
 
-example (a: ℤ → ℝ) (m:ℤ) : ∑ i ∈ Icc m (m+1), a i = a m + a (m+1) := by sorry
+example (a: ℤ → ℝ) (m:ℤ) : ∑ i ∈ Icc m (m+1), a i = a m + a (m+1) := by
+  -- [Exercise solution]
+  rw [sum_of_nonempty (by omega)]
+  have h := sum_of_nonempty (n := m - 1) (m := m) (by omega) a
+  simp only [sub_add_cancel] at h
+  rw [h, sum_of_empty (by omega), zero_add]
 
-example (a: ℤ → ℝ) (m:ℤ) : ∑ i ∈ Icc m (m+2), a i = a m + a (m+1) + a (m+2) := by sorry
+example (a: ℤ → ℝ) (m:ℤ) : ∑ i ∈ Icc m (m+2), a i = a m + a (m+1) + a (m+2) := by
+  -- [Exercise solution]
+  have h2 := sum_of_nonempty (n := m + 1) (m := m) (by omega) a
+  have h1 := sum_of_nonempty (n := m) (m := m) (by omega) a
+  have h0 := sum_of_nonempty (n := m - 1) (m := m) (by omega) a
+  simp only [show m + 1 + 1 = m + 2 by omega, sub_add_cancel] at h2 h0
+  rw [h2, h1, h0, sum_of_empty (by omega), zero_add]
 
 /-- Remark 7.1.3 -/
 example (a: ℤ → ℝ) (m n:ℤ) : ∑ i ∈ Icc m n, a i = ∑ j ∈ Icc m n, a j := rfl
 
 /-- Lemma 7.1.4(a) / Exercise 7.1.1 -/
 theorem concat_finite_series {m n p:ℤ} (hmn: m ≤ n+1) (hpn : n ≤ p) (a: ℤ → ℝ) :
-  ∑ i ∈ Icc m n, a i + ∑ i ∈ Icc (n+1) p, a i = ∑ i ∈ Icc m p, a i := by sorry
+  ∑ i ∈ Icc m n, a i + ∑ i ∈ Icc (n+1) p, a i = ∑ i ∈ Icc m p, a i := by
+  -- [Exercise solution]
+  obtain ⟨k, hk⟩ : ∃ k : ℕ, p = n + k := ⟨(p - n).toNat, by omega⟩
+  subst hk
+  induction' k with k ih
+  · simp only [Nat.cast_zero, add_zero]
+    rw [sum_of_empty (m := n + 1) (n := n) (by omega), add_zero]
+  · push_cast
+    rw [← add_assoc]
+    rw [sum_of_nonempty (m := n + 1) (n := n + k) (by omega)]
+    rw [sum_of_nonempty (m := m) (n := n + k) (by omega)]
+    rw [← add_assoc, ih (by omega)]
 
 /-- Lemma 7.1.4(b) / Exercise 7.1.1 -/
 theorem shift_finite_series {m n k:ℤ} (a: ℤ → ℝ) :
-  ∑ i ∈ Icc m n, a i = ∑ i ∈ Icc (m+k) (n+k), a (i-k) := by sorry
+  ∑ i ∈ Icc m n, a i = ∑ i ∈ Icc (m+k) (n+k), a (i-k) := by
+  -- [Exercise solution]
+  apply sum_bij (fun i _ ↦ i + k)
+  · intro i hi
+    simp only [mem_Icc] at hi ⊢
+    omega
+  · intro i₁ _ i₂ _ h
+    omega
+  · intro j hj
+    simp only [mem_Icc] at hj
+    refine ⟨j - k, ?_, by omega⟩
+    simp only [mem_Icc]
+    omega
+  · intro i _
+    simp
 
 /-- Lemma 7.1.4(c) / Exercise 7.1.1 -/
 theorem finite_series_add {m n:ℤ} (a b: ℤ → ℝ) :
-  ∑ i ∈ Icc m n, (a i + b i) = ∑ i ∈ Icc m n, a i + ∑ i ∈ Icc m n, b i := by sorry
+  ∑ i ∈ Icc m n, (a i + b i) = ∑ i ∈ Icc m n, a i + ∑ i ∈ Icc m n, b i := by
+  -- [Exercise solution]
+  rw [sum_add_distrib]
 
 /-- Lemma 7.1.4(d) / Exercise 7.1.1 -/
 theorem finite_series_const_mul {m n:ℤ} (a: ℤ → ℝ) (c:ℝ) :
-  ∑ i ∈ Icc m n, c * a i = c * ∑ i ∈ Icc m n, a i := by sorry
+  ∑ i ∈ Icc m n, c * a i = c * ∑ i ∈ Icc m n, a i := by
+  -- [Exercise solution]
+  rw [mul_sum]
 
 /-- Lemma 7.1.4(e) / Exercise 7.1.1 -/
 theorem abs_finite_series_le {m n:ℤ} (a: ℤ → ℝ) :
-  |∑ i ∈ Icc m n, a i| ≤ ∑ i ∈ Icc m n, |a i| := by sorry
+  |∑ i ∈ Icc m n, a i| ≤ ∑ i ∈ Icc m n, |a i| := by
+  -- [Exercise solution]
+  exact abs_sum_le_sum_abs a (Icc m n)
 
 /-- Lemma 7.1.4(f) / Exercise 7.1.1 -/
 theorem finite_series_of_le {m n:ℤ}  {a b: ℤ → ℝ} (h: ∀ i, m ≤ i → i ≤ n → a i ≤ b i) :
-  ∑ i ∈ Icc m n, a i ≤ ∑ i ∈ Icc m n, b i := by sorry
+  ∑ i ∈ Icc m n, a i ≤ ∑ i ∈ Icc m n, b i := by
+  -- [Exercise solution]
+  apply sum_le_sum
+  intro i hi
+  simp only [mem_Icc] at hi
+  exact h i hi.1 hi.2
 
 #check sum_congr
 
@@ -159,8 +216,100 @@ theorem finite_series_of_rearrange {n:ℕ} {X':Type*} (X: Finset X') (hcard: X.c
   set htil : Icc (1:ℤ) n → X.erase x :=
     fun i ↦ ⟨ (h' i).val, by simp [mem_erase, h'_ne_x] ⟩
   set ftil : X.erase x → ℝ := fun y ↦ f y.val
-  have why : Function.Bijective gtil := by sorry
-  have why2 : Function.Bijective htil := by sorry
+  have why : Function.Bijective gtil := by
+    -- [Exercise solution]
+    constructor
+    · intro ⟨i₁, hi₁⟩ ⟨i₂, hi₂⟩ heq
+      simp only [mem_Icc] at hi₁ hi₂
+      simp only [gtil, Subtype.mk.injEq] at heq
+      have heq' : g (π i₁) = g (π i₂) := Subtype.ext heq
+      have hpi := hg.injective heq'
+      have h1 : (π i₁).val = i₁ := by simp [π, hi₁.1, show i₁ ≤ (n : ℤ) + 1 by omega]
+      have h2 : (π i₂).val = i₂ := by simp [π, hi₂.1, show i₂ ≤ (n : ℤ) + 1 by omega]
+      exact Subtype.ext (by simp only; rw [← h1, ← h2, hpi])
+    · intro ⟨y, hy⟩
+      simp only [mem_erase, ne_eq] at hy
+      obtain ⟨hy_ne, hy_X⟩ := hy
+      obtain ⟨⟨k, hk⟩, hgk⟩ := hg.surjective ⟨y, hy_X⟩
+      simp only [mem_Icc] at hk
+      have hk_ne : k ≠ (n : ℤ) + 1 := by
+        intro hkn
+        subst hkn
+        have hx : g (π (n + 1)) = ⟨y, hy_X⟩ := by
+          convert hgk using 2
+          simp [π]
+        exact hy_ne (congrArg Subtype.val hx).symm
+      have hk' : k ∈ Icc (1:ℤ) n := by simp [mem_Icc]; omega
+      refine ⟨⟨k, hk'⟩, ?_⟩
+      simp only [gtil, Subtype.mk.injEq]
+      have hpi : π k = ⟨k, by simp [mem_Icc]; omega⟩ := by
+        simp [π, hk.1, show k ≤ (n : ℤ) + 1 by omega]
+      rw [hpi]
+      exact congrArg Subtype.val hgk
+  have why2 : Function.Bijective htil := by
+    -- [Exercise solution]
+    constructor
+    · intro ⟨i₁, hi₁⟩ ⟨i₂, hi₂⟩ heq
+      simp only [mem_Icc] at hi₁ hi₂
+      simp only [htil, Subtype.mk.injEq] at heq
+      have heq' : h' i₁ = h' i₂ := Subtype.ext heq
+      have hpi1 : π i₁ = ⟨i₁, by simp [mem_Icc]; omega⟩ := by
+        simp [π, hi₁.1, show i₁ ≤ (n : ℤ) + 1 by omega]
+      have hpi2 : π i₂ = ⟨i₂, by simp [mem_Icc]; omega⟩ := by
+        simp [π, hi₂.1, show i₂ ≤ (n : ℤ) + 1 by omega]
+      have hpi1' : π (i₁ + 1) = ⟨i₁ + 1, by simp [mem_Icc]; omega⟩ := by
+        simp [π, show (1 : ℤ) ≤ i₁ + 1 by omega, show i₁ + 1 ≤ (n : ℤ) + 1 by omega]
+      have hpi2' : π (i₂ + 1) = ⟨i₂ + 1, by simp [mem_Icc]; omega⟩ := by
+        simp [π, show (1 : ℤ) ≤ i₂ + 1 by omega, show i₂ + 1 ≤ (n : ℤ) + 1 by omega]
+      by_cases h1 : i₁ < j <;> by_cases h2 : i₂ < j
+      · simp only [h', h1, h2, ↓reduceIte] at heq'
+        have := congrArg Subtype.val (hh.injective heq')
+        rw [hpi1, hpi2] at this
+        simp only at this
+        exact Subtype.ext this
+      · simp only [h', h1, h2, ↓reduceIte] at heq'
+        have := congrArg Subtype.val (hh.injective heq')
+        rw [hpi1, hpi2'] at this
+        simp only at this
+        omega
+      · simp only [h', h1, h2, ↓reduceIte] at heq'
+        have := congrArg Subtype.val (hh.injective heq')
+        rw [hpi1', hpi2] at this
+        simp only at this
+        omega
+      · simp only [h', h1, h2, ↓reduceIte] at heq'
+        have := congrArg Subtype.val (hh.injective heq')
+        rw [hpi1', hpi2'] at this
+        simp only at this
+        exact Subtype.ext (by simp only; omega)
+    · intro ⟨y, hy⟩
+      simp only [mem_erase, ne_eq] at hy
+      obtain ⟨hy_ne, hy_X⟩ := hy
+      obtain ⟨⟨k, hk⟩, hhk⟩ := hh.surjective ⟨y, hy_X⟩
+      simp only [mem_Icc] at hk
+      have hk_ne : k ≠ j := by
+        intro hkj
+        subst hkj
+        have : h ⟨k, by simp [mem_Icc]; omega⟩ = x := by
+          rw [← hj]
+        rw [hhk] at this
+        exact hy_ne (congrArg Subtype.val this)
+      by_cases hkj : k < j
+      · have hk' : k ∈ Icc (1:ℤ) n := by simp [mem_Icc]; omega
+        refine ⟨⟨k, hk'⟩, ?_⟩
+        simp only [htil, h', hkj, ↓reduceIte, Subtype.mk.injEq]
+        have hpi : π k = ⟨k, by simp [mem_Icc]; omega⟩ := by
+          simp [π, hk.1, show k ≤ (n : ℤ) + 1 by omega]
+        rw [hpi]
+        exact congrArg Subtype.val hhk
+      · have hk' : k - 1 ∈ Icc (1:ℤ) n := by simp [mem_Icc]; omega
+        have hk_not : ¬ (k - 1 < j) := by omega
+        refine ⟨⟨k - 1, hk'⟩, ?_⟩
+        simp only [htil, h', hk_not, ↓reduceIte, sub_add_cancel, Subtype.mk.injEq]
+        have hpi : π k = ⟨k, by simp [mem_Icc]; omega⟩ := by
+          simp [π, hk.1, show k ≤ (n : ℤ) + 1 by omega]
+        rw [hpi]
+        exact congrArg Subtype.val hhk
   calc
     _ = ∑ i ∈ Icc (1:ℤ) n, if hi: i ∈ Icc (1:ℤ) n then ftil (gtil ⟨ i, hi ⟩ ) else 0 := by
       apply sum_congr rfl; grind
@@ -190,11 +339,14 @@ theorem finite_series_eq {n:ℕ} {Y:Type*} (X: Finset Y) (f: Y → ℝ) (g: Icc 
   intros; simp_all
 
 /-- Proposition 7.1.11(a) / Exercise 7.1.2 -/
-theorem finite_series_of_empty {X':Type*} (f: X' → ℝ) : ∑ i ∈ ∅, f i = 0 := by sorry
+theorem finite_series_of_empty {X':Type*} (f: X' → ℝ) : ∑ i ∈ ∅, f i = 0 := by
+  -- [Exercise solution]
+  rw [sum_empty]
 
 /-- Proposition 7.1.11(b) / Exercise 7.1.2 -/
 theorem finite_series_of_singleton {X':Type*} (f: X' → ℝ) (x₀:X') : ∑ i ∈ {x₀}, f i = f x₀ := by
-  sorry
+  -- [Exercise solution]
+  rw [sum_singleton]
 
 /--
   A technical lemma relating a sum over a finset with a sum over a fintype. Combines well with
@@ -206,29 +358,43 @@ theorem finite_series_of_fintype {X':Type*} (f: X' → ℝ) (X: Finset X') :
 /-- Proposition 7.1.11(c) / Exercise 7.1.2 -/
 theorem map_finite_series {X:Type*} [Fintype X] [Fintype Y] (f: X → ℝ) {g:Y → X}
   (hg: Function.Bijective g) :
-    ∑ x, f x = ∑ y, f (g y) := by sorry
+    ∑ x, f x = ∑ y, f (g y) := by
+  -- [Exercise solution]
+  symm
+  exact Fintype.sum_bijective g hg _ _ (fun _ ↦ rfl)
 
 -- Proposition 7.1.11(d) is `rfl` in our formalism and is therefore omitted.
 
 /-- Proposition 7.1.11(e) / Exercise 7.1.2 -/
 theorem finite_series_of_disjoint_union {Z:Type*} {X Y: Finset Z} (hdisj: Disjoint X Y) (f: Z → ℝ) :
-    ∑ z ∈ X ∪ Y, f z = ∑ z ∈ X, f z + ∑ z ∈ Y, f z := by sorry
+    ∑ z ∈ X ∪ Y, f z = ∑ z ∈ X, f z + ∑ z ∈ Y, f z := by
+  -- [Exercise solution]
+  exact sum_union hdisj
 
 /-- Proposition 7.1.11(f) / Exercise 7.1.2 -/
 theorem finite_series_of_add {X':Type*} (f g: X' → ℝ) (X: Finset X') :
-    ∑ x ∈ X, (f + g) x = ∑ x ∈ X, f x + ∑ x ∈ X, g x := by sorry
+    ∑ x ∈ X, (f + g) x = ∑ x ∈ X, f x + ∑ x ∈ X, g x := by
+  -- [Exercise solution]
+  simp only [Pi.add_apply]
+  rw [sum_add_distrib]
 
 /-- Proposition 7.1.11(g) / Exercise 7.1.2 -/
 theorem finite_series_of_const_mul {X':Type*} (f: X' → ℝ) (X: Finset X') (c:ℝ) :
-    ∑ x ∈ X, c * f x = c * ∑ x ∈ X, f x := by sorry
+    ∑ x ∈ X, c * f x = c * ∑ x ∈ X, f x := by
+  -- [Exercise solution]
+  rw [mul_sum]
 
 /-- Proposition 7.1.11(h) / Exercise 7.1.2 -/
 theorem finite_series_of_le' {X':Type*} (f g: X' → ℝ) (X: Finset X') (h: ∀ x ∈ X, f x ≤ g x) :
-    ∑ x ∈ X, f x ≤ ∑ x ∈ X, g x := by sorry
+    ∑ x ∈ X, f x ≤ ∑ x ∈ X, g x := by
+  -- [Exercise solution]
+  exact sum_le_sum h
 
 /-- Proposition 7.1.11(i) / Exercise 7.1.2 -/
 theorem abs_finite_series_le' {X':Type*} (f: X' → ℝ) (X: Finset X') :
-    |∑ x ∈ X, f x| ≤ ∑ x ∈ X, |f x| := by sorry
+    |∑ x ∈ X, f x| ≤ ∑ x ∈ X, |f x| := by
+  -- [Exercise solution]
+  exact abs_sum_le_sum_abs f X
 
 /-- Lemma 7.1.13 -/
 theorem finite_series_of_finite_series {XX YY:Type*} (X: Finset XX) (Y: Finset YY)
@@ -236,7 +402,11 @@ theorem finite_series_of_finite_series {XX YY:Type*} (X: Finset XX) (Y: Finset Y
     ∑ x ∈ X, ∑ y ∈ Y, f (x, y) = ∑ z ∈ X.product Y, f z := by
   generalize h: X.card = n
   revert X; induction' n with n hn
-  . sorry
+  . -- [Exercise solution]
+    intro X hX
+    have hX_empty : X = ∅ := card_eq_zero.mp hX
+    subst hX_empty
+    simp [empty_product]
   intro X hX
   have hnon : X.Nonempty := by grind [card_ne_zero]
   choose x₀ hx₀ using hnon.exists_mem
@@ -264,8 +434,15 @@ theorem finite_series_of_finite_series {XX YY:Type*} (X: Finset XX) (Y: Finset Y
       simp at hz ⊢; grind
     _ = _ := by
       symm; convert finite_series_of_disjoint_union _ _
-      . sorry
-      sorry
+      . -- [Exercise solution]
+        ext ⟨x, y⟩
+        simp [hunion]
+        tauto
+      -- [Exercise solution]
+      rw [disjoint_left]
+      intro ⟨x, y⟩ hx₁ hx₂
+      simp [X'] at hx₁ hx₂
+      exact hx₁.1.1 hx₂.2.symm
 
 /-- Corollary 7.1.14 (Fubini's theorem for finite series). -/
 theorem finite_series_refl {XX YY:Type*} (X: Finset XX) (Y: Finset YY) (f: XX × YY → ℝ) :
@@ -302,13 +479,45 @@ theorem binomial_theorem (x y:ℝ) (n:ℕ) :
     (x + y)^n
     = ∑ j ∈ Icc (0:ℤ) n,
     n.factorial / (j.toNat.factorial * (n-j).toNat.factorial) * x^j * y^(n - j) := by
-  sorry
+  -- [Exercise solution]
+  rw [add_pow]
+  apply sum_bij (fun (k : ℕ) _ ↦ (k : ℤ))
+  · intro k hk
+    simp only [mem_range] at hk
+    simp only [mem_Icc]
+    omega
+  · intro k₁ _ k₂ _ h
+    omega
+  · intro j hj
+    simp only [mem_Icc] at hj
+    refine ⟨j.toNat, ?_, by omega⟩
+    simp only [mem_range]
+    omega
+  · intro k hk
+    simp only [mem_range] at hk
+    have hk_le : k ≤ n := by omega
+    have h_dvd : k.factorial * (n - k).factorial ∣ n.factorial :=
+      Nat.factorial_mul_factorial_dvd_factorial hk_le
+    have h_choose : (n.choose k : ℝ) = ↑n.factorial / (↑k.factorial * ↑(n - k).factorial) := by
+      rw [Nat.choose_eq_factorial_div_factorial hk_le, Nat.cast_div h_dvd (by positivity)]
+      push_cast
+      rfl
+    have hk_toNat : (k : ℤ).toNat = k := Int.toNat_natCast k
+    have hnk_toNat : ((n : ℤ) - (k : ℤ)).toNat = n - k := by omega
+    have hnk_eq : (n : ℤ) - (k : ℤ) = ((n - k : ℕ) : ℤ) := by omega
+    rw [hk_toNat, hnk_toNat, hnk_eq, zpow_natCast, zpow_natCast, ← h_choose]
+    ring
 
 /-- Exercise 7.1.5 -/
 theorem lim_of_finite_series {X:Type*} [Fintype X] (a: X → ℕ → ℝ) (L : X → ℝ)
   (h: ∀ x, Filter.atTop.Tendsto (a x) (nhds (L x))) :
     Filter.atTop.Tendsto (fun n ↦ ∑ x, a x n) (nhds (∑ x, L x)) := by
-  sorry
+  -- [Exercise solution]
+  induction (univ : Finset X) using Finset.induction_on with
+  | empty => simp
+  | insert x s hx ih =>
+    simp only [sum_insert hx]
+    exact (h x).add ih
 
 /-- Exercise 7.1.6 -/
 theorem sum_union_disjoint {n : ℕ} {S : Type*} [Fintype S]
@@ -317,12 +526,53 @@ theorem sum_union_disjoint {n : ℕ} {S : Type*} [Fintype S]
     (cover : ∀ s : S, ∃ i, s ∈ E i)
     (f : S → ℝ) :
     ∑ s, f s = ∑ i, ∑ s ∈ E i, f s := by
-  sorry
+  -- [Exercise solution]
+  have huniv : (univ : Finset S) = univ.biUnion E := by
+    ext s
+    simp only [mem_univ, mem_biUnion, true_and, true_iff]
+    exact cover s
+  have hpair : ((univ : Finset (Fin n)) : Set (Fin n)).PairwiseDisjoint E := by
+    intro i _ j _ hij
+    exact disj i j hij
+  rw [huniv, sum_biUnion hpair]
 
 /-- {given}`aᵢ` Exercise 7.1.7. Uses {lean}`Fin m` (so {lean}`aᵢ < m`) instead of the book's {lean}`aᵢ ≤ m`;
   the bound is baked into the type, and {kw (of := «term_<_»)}`<` replaces {kw! (of := «term_≤_»)}`≤` to match the 0-indexed shift. -/
 theorem sum_finite_col_row_counts {n m : ℕ} (a : Fin n → Fin m) :
     ∑ i, (a i : ℕ) = ∑ j : Fin m, {i : Fin n | j < a i}.toFinset.card := by
-  sorry
+  -- [Exercise solution]
+  have h_row : ∀ i : Fin n, (a i : ℕ) = ∑ j : Fin m, if j < a i then 1 else 0 := by
+    intro i
+    rw [← sum_filter]
+    simp only [sum_const, smul_eq_mul, mul_one]
+    symm
+    rw [← Fintype.card_fin (a i : ℕ), ← card_univ]
+    apply card_bij (fun j hj ↦ (⟨j.1, by
+      simp only [mem_filter, mem_univ, true_and] at hj
+      exact hj⟩ : Fin (a i : ℕ)))
+    · intro j _
+      exact mem_univ _
+    · intro j₁ _ j₂ _ h
+      exact Fin.ext (Fin.mk.inj h)
+    · intro k _
+      have ha := (a i).isLt
+      refine ⟨⟨k.1, by omega⟩, ?_, Fin.ext rfl⟩
+      simp only [mem_filter, mem_univ, true_and]
+      exact k.isLt
+  calc
+    ∑ i : Fin n, (a i : ℕ)
+      = ∑ i : Fin n, ∑ j : Fin m, if j < a i then 1 else 0 := by
+        apply sum_congr rfl
+        intro i _
+        exact h_row i
+    _ = ∑ j : Fin m, ∑ i : Fin n, if j < a i then 1 else 0 := sum_comm
+    _ = ∑ j : Fin m, {i : Fin n | j < a i}.toFinset.card := by
+        apply sum_congr rfl
+        intro j _
+        rw [← sum_filter]
+        simp only [sum_const, smul_eq_mul, mul_one]
+        congr 1
+        ext i
+        simp
 
 end Finset

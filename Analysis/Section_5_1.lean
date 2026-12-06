@@ -174,11 +174,32 @@ example : (0.1:ℚ).Steady ((fun n:ℕ ↦ (10:ℚ) ^ (-(n:ℤ)-1) ):Sequence) :
 /--
 Example 5.1.5: The sequence 0.1, 0.01, 0.001, ... is not 0.01-steady. Left as an exercise.
 -/
-example : ¬(0.01:ℚ).Steady ((fun n:ℕ ↦ (10:ℚ) ^ (-(n:ℤ)-1) ):Sequence) := by sorry
+example : ¬(0.01:ℚ).Steady ((fun n:ℕ ↦ (10:ℚ) ^ (-(n:ℤ)-1) ):Sequence) := by
+  -- [Exercise solution]
+  rw [Rat.Steady.coe]
+  by_contra h
+  specialize h 0 1
+  simp [Rat.Close] at h
+  norm_num at h
 
 /-- Example 5.1.5: The sequence 1, 2, 4, 8, ... is not ε-steady for any ε. Left as an exercise.
 -/
-example (ε:ℚ) : ¬ ε.Steady ((fun n:ℕ ↦ (2 ^ n:ℚ) ):Sequence) := by sorry
+example (ε:ℚ) : ¬ ε.Steady ((fun n:ℕ ↦ (2 ^ n:ℚ) ):Sequence) := by
+  -- [Exercise solution]
+  rw [Rat.Steady.coe]
+  by_contra h
+  obtain ⟨N, hN⟩ := exists_nat_gt ε
+  have hclose : ε.Close ((2 ^ (N + 1) : ℚ)) ((2 ^ N : ℚ)) := h (N + 1) N
+  rw [Rat.Close] at hclose
+  have hdiff : (2 ^ (N + 1) : ℚ) - (2 ^ N : ℚ) = (2 ^ N : ℚ) := by ring
+  rw [hdiff, abs_of_nonneg (by positivity)] at hclose
+  have hpow : ∀ n : ℕ, n < 2 ^ n := by
+    intro n
+    induction' n with k ih
+    · norm_num
+    · rw [pow_succ]; omega
+  have hlt : (N : ℚ) < (2 ^ N : ℚ) := by exact_mod_cast hpow N
+  linarith
 
 /-- Example 5.1.5:The sequence 2, 2, 2, ... is ε-steady for any ε > 0.
 -/
@@ -256,7 +277,19 @@ Example 5.1.7
 The sequence 10, 0, 0, ... is eventually ε-steady for every ε > 0. Left as an exercise.
 -/
 lemma Sequence.ex_5_1_7_d {ε:ℚ} (hε:ε>0) :
-    ε.EventuallySteady ((fun n:ℕ ↦ if n=0 then (10:ℚ) else (0:ℚ) ):Sequence) := by sorry
+    ε.EventuallySteady ((fun n:ℕ ↦ if n=0 then (10:ℚ) else (0:ℚ) ):Sequence) := by
+  -- [Exercise solution]
+  refine ⟨1, by simp, ?_⟩
+  rw [Rat.Steady]
+  intro n hn m hm
+  simp at hn hm
+  lift n to ℕ using (by omega)
+  lift m to ℕ using (by omega)
+  simp_all [Rat.Close]
+  have hn0 : n ≠ 0 := by omega
+  have hm0 : m ≠ 0 := by omega
+  simp [hn0, hm0]
+  linarith
 
 abbrev Sequence.IsCauchy (a:Sequence) : Prop := ∀ ε > (0:ℚ), ε.EventuallySteady a
 
@@ -301,14 +334,85 @@ noncomputable def Sequence.sqrt_two : Sequence := (fun n:ℕ ↦ ((⌊ (Real.sqr
 /--
   Example 5.1.10. (This requires extensive familiarity with Mathlib's API for the real numbers.)
 -/
-theorem Sequence.ex_5_1_10_a : (1:ℚ).Steady sqrt_two := by sorry
+theorem Sequence.ex_5_1_10_a : (1:ℚ).Steady sqrt_two := by
+  -- [Exercise solution]
+  rw [sqrt_two, Rat.Steady.coe]
+  intro n m
+  rw [Rat.Close]
+  have hsqrt_ge : (1 : ℝ) ≤ Real.sqrt 2 := by
+    rw [← Real.sqrt_one]
+    exact Real.sqrt_le_sqrt (by norm_num)
+  have hsqrt_lt : Real.sqrt 2 < 2 := by
+    rw [show (2 : ℝ) = Real.sqrt 4 by norm_num]
+    exact Real.sqrt_lt_sqrt (by norm_num) (by norm_num)
+  have hbound : ∀ k : ℕ, (1 : ℚ) ≤ (⌊Real.sqrt 2 * 10 ^ k⌋ / 10 ^ k : ℚ) ∧
+      (⌊Real.sqrt 2 * 10 ^ k⌋ / 10 ^ k : ℚ) ≤ 2 := by
+    intro k
+    have hpow : (0 : ℝ) < (10 : ℝ) ^ k := by positivity
+    have h1 : ((10 ^ k : ℤ) : ℝ) ≤ Real.sqrt 2 * 10 ^ k := by
+      push_cast
+      nlinarith
+    have hfloor_ge : (10 ^ k : ℤ) ≤ ⌊Real.sqrt 2 * 10 ^ k⌋ := Int.le_floor.mpr h1
+    have hfloor_le : (⌊Real.sqrt 2 * 10 ^ k⌋ : ℝ) ≤ Real.sqrt 2 * 10 ^ k := Int.floor_le _
+    have h2 : (⌊Real.sqrt 2 * 10 ^ k⌋ : ℝ) ≤ 2 * 10 ^ k := by nlinarith
+    have hfloor_le_q : (⌊Real.sqrt 2 * 10 ^ k⌋ : ℚ) ≤ 2 * 10 ^ k := by exact_mod_cast h2
+    have hfloor_ge_q : (10 ^ k : ℚ) ≤ (⌊Real.sqrt 2 * 10 ^ k⌋ : ℚ) := by exact_mod_cast hfloor_ge
+    have hpow_q : (0 : ℚ) < 10 ^ k := by positivity
+    constructor
+    · rw [le_div_iff₀ hpow_q, one_mul]
+      exact hfloor_ge_q
+    · rw [div_le_iff₀ hpow_q]
+      exact hfloor_le_q
+  obtain ⟨hn1, hn2⟩ := hbound n
+  obtain ⟨hm1, hm2⟩ := hbound m
+  rw [abs_le]
+  constructor <;> linarith
 
 /--
   Example 5.1.10. (This requires extensive familiarity with Mathlib's API for the real numbers.)
 -/
-theorem Sequence.ex_5_1_10_b : (0.1:ℚ).Steady (sqrt_two.from 1) := by sorry
+theorem Sequence.ex_5_1_10_b : (0.1:ℚ).Steady (sqrt_two.from 1) := by
+  -- [Exercise solution]
+  rw [Rat.Steady]
+  intro n hn m hm
+  simp only [sqrt_two, Sequence.n0_coe, max_eq_right (show (0 : ℤ) ≤ 1 by omega), ge_iff_le] at hn hm
+  lift n to ℕ using (by omega)
+  lift m to ℕ using (by omega)
+  rw [Sequence.from_eval _ hn, Sequence.from_eval _ hm, sqrt_two, Sequence.eval_coe,
+    Sequence.eval_coe, Rat.Close]
+  have hbound : ∀ k : ℕ, 1 ≤ k →
+      Real.sqrt 2 - ((0.1 : ℚ) : ℝ) ≤ ((⌊Real.sqrt 2 * 10 ^ k⌋ / 10 ^ k : ℚ) : ℝ) ∧
+      ((⌊Real.sqrt 2 * 10 ^ k⌋ / 10 ^ k : ℚ) : ℝ) ≤ Real.sqrt 2 := by
+    intro k hk
+    have hpow : (0 : ℝ) < (10 : ℝ) ^ k := by positivity
+    have hpow_ge : (10 : ℝ) ≤ (10 : ℝ) ^ k := by
+      calc (10 : ℝ) = 10 ^ 1 := by norm_num
+      _ ≤ 10 ^ k := by gcongr; norm_num
+    have hinv : (1 : ℝ) / 10 ^ k ≤ ((0.1 : ℚ) : ℝ) := by
+      rw [div_le_iff₀ hpow]
+      norm_num
+      linarith
+    have hfloor_le : (⌊Real.sqrt 2 * 10 ^ k⌋ : ℝ) ≤ Real.sqrt 2 * 10 ^ k := Int.floor_le _
+    have hlt_floor : Real.sqrt 2 * 10 ^ k < (⌊Real.sqrt 2 * 10 ^ k⌋ : ℝ) + 1 := Int.lt_floor_add_one _
+    push_cast
+    constructor
+    · have hdiv : Real.sqrt 2 < (⌊Real.sqrt 2 * 10 ^ k⌋ : ℝ) / 10 ^ k + 1 / 10 ^ k := by
+        rw [← add_div, lt_div_iff₀ hpow]
+        exact hlt_floor
+      linarith
+    · rw [div_le_iff₀ hpow]
+      exact hfloor_le
+  obtain ⟨hn1, hn2⟩ := hbound n (by omega)
+  obtain ⟨hm1, hm2⟩ := hbound m (by omega)
+  have hreal : |((⌊Real.sqrt 2 * 10 ^ n⌋ / 10 ^ n : ℚ) : ℝ) -
+      ((⌊Real.sqrt 2 * 10 ^ m⌋ / 10 ^ m : ℚ) : ℝ)| ≤ ((0.1 : ℚ) : ℝ) := by
+    rw [abs_le]
+    constructor <;> linarith
+  exact_mod_cast hreal
 
-theorem Sequence.ex_5_1_10_c : (0.1:ℚ).EventuallySteady sqrt_two := by sorry
+theorem Sequence.ex_5_1_10_c : (0.1:ℚ).EventuallySteady sqrt_two := by
+  -- [Exercise solution]
+  exact ⟨1, by simp [sqrt_two], ex_5_1_10_b⟩
 
 /-- Proposition 5.1.11. The harmonic sequence, defined as a₁ = 1, a₂ = 1/2, ... is a Cauchy sequence. -/
 theorem Sequence.IsCauchy.harmonic : (mk' 1 (fun n ↦ (1:ℚ)/n)).IsCauchy := by
@@ -366,7 +470,15 @@ lemma Sequence.isBounded_def (a:Sequence) : a.IsBounded ↔ ∃ M ≥ 0, a.Bound
 example : BoundedBy ![1,-2,3,-4] 4 := by intro i; fin_cases i <;> norm_num
 
 /-- Example 5.1.13 (b) -/
-example : ¬((fun n:ℕ ↦ (-1)^n * (n+1:ℚ)):Sequence).IsBounded := by sorry
+example : ¬((fun n:ℕ ↦ (-1)^n * (n+1:ℚ)):Sequence).IsBounded := by
+  -- [Exercise solution]
+  by_contra h
+  obtain ⟨M, _, hM⟩ := h
+  obtain ⟨N, hN⟩ := exists_nat_gt M
+  have hbound := hM (N : ℤ)
+  simp at hbound
+  rw [abs_of_nonneg (by positivity)] at hbound
+  linarith
 
 /-- Example 5.1.13 (c) -/
 example : ((fun n:ℕ ↦ (-1:ℚ)^n):Sequence).IsBounded := by
@@ -401,16 +513,84 @@ lemma IsBounded.finite {n:ℕ} (a: Fin n → ℚ) : ∃ M ≥ 0,  BoundedBy a M 
 
 /-- Lemma 5.1.15 (Cauchy sequences are bounded) / Exercise 5.1.1 -/
 lemma Sequence.isBounded_of_isCauchy {a:Sequence} (h: a.IsCauchy) : a.IsBounded := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨N, hN0, hN⟩ := h 1 (by norm_num)
+  have htail : ∀ n ≥ N, |a n| ≤ 1 + |a N| := by
+    intro n hn
+    have hclose : (1 : ℚ).Close ((a.from N) n) ((a.from N) N) := by
+      apply hN n _ N _
+      all_goals simp; omega
+    rw [Sequence.from_eval a hn, Sequence.from_eval a (le_refl N), Rat.Close] at hclose
+    calc |a n| = |(a n - a N) + a N| := by ring_nf
+    _ ≤ |a n - a N| + |a N| := abs_add_le _ _
+    _ ≤ 1 + |a N| := by linarith
+  let k : ℕ := (N - a.n₀).toNat
+  let b : Fin k → ℚ := fun i ↦ a (a.n₀ + i)
+  obtain ⟨M₀, hM₀_nonneg, hM₀⟩ := IsBounded.finite b
+  refine ⟨max M₀ (1 + |a N|), by positivity, ?_⟩
+  intro n
+  by_cases hn_lo : n < a.n₀
+  · rw [a.vanish n hn_lo, abs_zero]
+    exact le_trans hM₀_nonneg (le_max_left _ _)
+  · by_cases hn_hi : n < N
+    · have hk : (n - a.n₀).toNat < k := by omega
+      have hi := hM₀ ⟨(n - a.n₀).toNat, hk⟩
+      have hidx : a.n₀ + ((n - a.n₀).toNat : ℤ) = n := by omega
+      dsimp [b] at hi
+      rw [hidx] at hi
+      exact le_trans hi (le_max_left _ _)
+    · exact le_trans (htail n (by omega)) (le_max_right _ _)
 
 /-- Exercise 5.1.2 -/
 theorem Sequence.isBounded_add {a b:ℕ → ℚ} (ha: (a:Sequence).IsBounded) (hb: (b:Sequence).IsBounded):
-    (a + b:Sequence).IsBounded := by sorry
+    (a + b:Sequence).IsBounded := by
+  -- [Exercise solution]
+  obtain ⟨M₁, hM₁_nonneg, hM₁⟩ := ha
+  obtain ⟨M₂, hM₂_nonneg, hM₂⟩ := hb
+  refine ⟨M₁ + M₂, by linarith, ?_⟩
+  intro n
+  by_cases hn : 0 ≤ n
+  · lift n to ℕ using hn
+    have ha_n : |a n| ≤ M₁ := by simpa [Sequence.eval_coe] using hM₁ n
+    have hb_n : |b n| ≤ M₂ := by simpa [Sequence.eval_coe] using hM₂ n
+    simp only [Sequence.eval_coe, Pi.add_apply]
+    calc |a n + b n| ≤ |a n| + |b n| := abs_add_le _ _
+    _ ≤ M₁ + M₂ := by linarith
+  · rw [(a + b : Sequence).vanish n (by simp; omega), abs_zero]
+    linarith
 
 theorem Sequence.isBounded_sub {a b:ℕ → ℚ} (ha: (a:Sequence).IsBounded) (hb: (b:Sequence).IsBounded):
-    (a - b:Sequence).IsBounded := by sorry
+    (a - b:Sequence).IsBounded := by
+  -- [Exercise solution]
+  obtain ⟨M₁, hM₁_nonneg, hM₁⟩ := ha
+  obtain ⟨M₂, hM₂_nonneg, hM₂⟩ := hb
+  refine ⟨M₁ + M₂, by linarith, ?_⟩
+  intro n
+  by_cases hn : 0 ≤ n
+  · lift n to ℕ using hn
+    have ha_n : |a n| ≤ M₁ := by simpa [Sequence.eval_coe] using hM₁ n
+    have hb_n : |b n| ≤ M₂ := by simpa [Sequence.eval_coe] using hM₂ n
+    simp only [Sequence.eval_coe, Pi.sub_apply]
+    calc |a n - b n| ≤ |a n| + |b n| := abs_sub _ _
+    _ ≤ M₁ + M₂ := by linarith
+  · rw [(a - b : Sequence).vanish n (by simp; omega), abs_zero]
+    linarith
 
 theorem Sequence.isBounded_mul {a b:ℕ → ℚ} (ha: (a:Sequence).IsBounded) (hb: (b:Sequence).IsBounded):
-    (a * b:Sequence).IsBounded := by sorry
+    (a * b:Sequence).IsBounded := by
+  -- [Exercise solution]
+  obtain ⟨M₁, hM₁_nonneg, hM₁⟩ := ha
+  obtain ⟨M₂, hM₂_nonneg, hM₂⟩ := hb
+  refine ⟨M₁ * M₂, by positivity, ?_⟩
+  intro n
+  by_cases hn : 0 ≤ n
+  · lift n to ℕ using hn
+    have ha_n : |a n| ≤ M₁ := by simpa [Sequence.eval_coe] using hM₁ n
+    have hb_n : |b n| ≤ M₂ := by simpa [Sequence.eval_coe] using hM₂ n
+    simp only [Sequence.eval_coe, Pi.mul_apply]
+    rw [abs_mul]
+    exact mul_le_mul ha_n hb_n (abs_nonneg _) hM₁_nonneg
+  · rw [(a * b : Sequence).vanish n (by simp; omega), abs_zero]
+    positivity
 
 end Chapter5

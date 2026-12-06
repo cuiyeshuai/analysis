@@ -60,17 +60,31 @@ theorem Nat.two_mul (m: Nat) : 2 * m = 0 + m + m := by
 /-- This lemma will be useful to prove Lemma 2.3.2.
 Compare with Mathlib's {name}`Nat.mul_zero` -/
 lemma Nat.mul_zero (n: Nat) : n * 0 = 0 := by
-  sorry
+  -- [Exercise solution]
+  revert n; apply induction
+  . exact zero_mul 0
+  intro n ih
+  rw [succ_mul, ih, add_zero]
 
 /-- This lemma will be useful to prove Lemma 2.3.2.
 Compare with Mathlib's {name}`Nat.mul_succ` -/
 lemma Nat.mul_succ (n m:Nat) : n * m++ = n * m + n := by
-  sorry
+  -- [Exercise solution]
+  revert n; apply induction
+  . rw [zero_mul, zero_mul, add_zero]
+  intro n ih
+  rw [succ_mul, succ_mul, ih, add_succ, add_succ]
+  congr 1
+  abel
 
 /-- Lemma 2.3.2 (Multiplication is commutative) / Exercise 2.3.1
 Compare with Mathlib's {name}`Nat.mul_comm` -/
 lemma Nat.mul_comm (n m: Nat) : n * m = m * n := by
-  sorry
+  -- [Exercise solution]
+  revert n; apply induction
+  . rw [zero_mul, mul_zero]
+  intro n ih
+  rw [succ_mul, mul_succ, ih]
 
 /-- Compare with Mathlib's {name}`Nat.mul_one` -/
 theorem Nat.mul_one (m: Nat) : m * 1 = m := by
@@ -79,12 +93,25 @@ theorem Nat.mul_one (m: Nat) : m * 1 = m := by
 /-- This lemma will be useful to prove Lemma 2.3.3.
 Compare with Mathlib's {name}`Nat.mul_pos` -/
 lemma Nat.pos_mul_pos {n m: Nat} (h₁: n.IsPos) (h₂: m.IsPos) : (n * m).IsPos := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨n', hn', _⟩ := uniq_succ_eq n h₁
+  rw [← hn', succ_mul]
+  exact add_pos_right (n' * m) h₂
 
 /-- Lemma 2.3.3 (Positive natural numbers have no zero divisors) / Exercise 2.3.2.
     Compare with Mathlib's {name}`Nat.mul_eq_zero`.  -/
 lemma Nat.mul_eq_zero (n m: Nat) : n * m = 0 ↔ n = 0 ∨ m = 0 := by
-  sorry
+  -- [Exercise solution]
+  constructor
+  . intro h
+    by_contra h'
+    simp only [not_or] at h'
+    have hpos : (n * m).IsPos := pos_mul_pos h'.1 h'.2
+    exact hpos h
+  intro h
+  obtain rfl | rfl := h
+  . exact zero_mul m
+  exact mul_zero n
 
 /-- Proposition 2.3.4 (Distributive law)
 Compare with Mathlib's {name}`Nat.mul_add` -/
@@ -105,7 +132,11 @@ theorem Nat.add_mul (a b c: Nat) : (a + b)*c = a*c + b*c := by
 /-- Proposition 2.3.5 (Multiplication is associative) / Exercise 2.3.3
 Compare with Mathlib's {name}`Nat.mul_assoc` -/
 theorem Nat.mul_assoc (a b c: Nat) : (a * b) * c = a * (b * c) := by
-  sorry
+  -- [Exercise solution]
+  revert a; apply induction
+  . rw [zero_mul, zero_mul, zero_mul]
+  intro a ih
+  rw [succ_mul, succ_mul, add_mul, ih]
 
 /-- (Not from textbook)  {name}`Nat` is a commutative semiring.
     This allows tactics such as {tactic}`ring` to apply to the Chapter 2 natural numbers. -/
@@ -167,9 +198,23 @@ lemma Nat.mul_cancel_right {a b c: Nat} (h: a * c = b * c) (hc: c.IsPos) : a = b
 /-- (Not from textbook) {name}`Nat` is an ordered semiring.
 This allows tactics such as {tactic}`gcongr` to apply to the Chapter 2 natural numbers. -/
 instance Nat.isOrderedRing : IsOrderedRing Nat where
-  zero_le_one := by sorry
-  mul_le_mul_of_nonneg_left := by sorry
-  mul_le_mul_of_nonneg_right := by sorry
+  zero_le_one := by
+    -- [Exercise solution]
+    exact zero_le 1
+  mul_le_mul_of_nonneg_left := by
+    -- [Exercise solution]
+    intro a _ b c hbc
+    rw [le_iff] at hbc ⊢
+    obtain ⟨d, rfl⟩ := hbc
+    use a * d
+    rw [mul_add]
+  mul_le_mul_of_nonneg_right := by
+    -- [Exercise solution]
+    intro a _ b c hbc
+    rw [le_iff] at hbc ⊢
+    obtain ⟨d, rfl⟩ := hbc
+    use d * a
+    rw [add_mul]
 
 /-- This illustration of the {tactic}`gcongr` tactic is not from the
     textbook. -/
@@ -182,7 +227,23 @@ example (a b c d:Nat) (hab: a ≤ b) : c*a*d ≤ c*b*d := by
 Compare with Mathlib's {name}`Nat.mod_eq_iff` -/
 theorem Nat.exists_div_mod (n:Nat) {q: Nat} (hq: q.IsPos) :
     ∃ m r: Nat, 0 ≤ r ∧ r < q ∧ n = m * q + r := by
-  sorry
+  -- [Exercise solution]
+  revert n; apply induction
+  . refine ⟨0, 0, zero_le 0, ?_, ?_⟩
+    . rw [lt_iff]
+      exact ⟨zero_le q, hq.symm⟩
+    rw [zero_mul, zero_add]
+  intro n ih
+  obtain ⟨m, r, _, hrq, hn⟩ := ih
+  rw [lt_iff_succ_le] at hrq
+  rw [le_iff_lt_or_eq] at hrq
+  obtain hlt | heq := hrq
+  . refine ⟨m, r++, zero_le (r++), hlt, ?_⟩
+    rw [hn, add_succ]
+  refine ⟨m++, 0, zero_le 0, ?_, ?_⟩
+  . rw [lt_iff]
+    exact ⟨zero_le q, hq.symm⟩
+  rw [hn, ← add_succ, heq, succ_mul, add_zero]
 
 /-- Definition 2.3.11 (Exponentiation for natural numbers) -/
 abbrev Nat.pow (m n: Nat) : Nat := Nat.recurse (fun _ prod ↦ prod * m) 1 n
@@ -212,6 +273,13 @@ theorem Nat.pow_one (m: Nat) : m ^ (1:Nat) = m := by
 /-- Exercise 2.3.4 -/
 theorem Nat.sq_add_eq (a b: Nat) :
     (a + b) ^ (2 : Nat) = a ^ (2 : Nat) + 2 * a * b + b ^ (2 : Nat) := by
-  sorry
+  -- [Exercise solution]
+  have hsq : ∀ x : Nat, x ^ (2 : Nat) = x * x := by
+    intro x
+    rw [show (2 : Nat) = 1++ from rfl, pow_succ, pow_one]
+  rw [hsq, hsq, hsq]
+  rw [mul_add, add_mul, add_mul, show (2 : Nat) = 1 + 1 from rfl, add_mul, one_mul, add_mul]
+  rw [mul_comm b a]
+  abel
 
 end Chapter2

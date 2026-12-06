@@ -157,7 +157,10 @@ theorem Uncountable.real : Uncountable ℝ := by
 
 /-- Exercise 8.3.1 -/
 example {X:Type} [Finite X] : Nat.card (Set X) = 2 ^ Nat.card X := by
-  sorry
+  -- [Exercise solution]
+  classical
+  let := Fintype.ofFinite X
+  rw [Nat.card_eq_fintype_card, Nat.card_eq_fintype_card, Fintype.card_set]
 
 open Classical in
 /-- Exercise 8.3.2.  Some subtle type changes due to how sets are implemented in Mathlib. Also we shift the sequence {lit}`D` by one so that we can work in {lean}`Set A` rather than {lean}`Set B`. -/
@@ -167,36 +170,235 @@ theorem Schroder_Bernstein_lemma {X: Type} {A B C: Set X} (hAB: A ⊆ B) (hBC: B
   let g : A → B := fun x ↦ if h: x ∈ ⋃ n, D n ∧ ∃ y:B, f ⟨↑y, hBC y.property⟩ = x then h.2.choose else ⟨ ↑x, hAB x.property ⟩
   Function.Bijective g
   := by
-  sorry
+  -- [Exercise solution]
+  intro D
+  let F : B → A := fun y ↦ f ⟨↑y, hBC y.property⟩
+  let G : A → A := fun a ↦ f ⟨↑a, hBC (hAB a.property)⟩
+  have hF_inj : Function.Injective F := by
+    intro y₁ y₂ h
+    have h' : (⟨↑y₁, hBC y₁.property⟩ : C) = ⟨↑y₂, hBC y₂.property⟩ := f.injective h
+    rw [Subtype.ext_iff] at h' ⊢
+    exact h'
+  have hG_inj : Function.Injective G := by
+    intro a₁ a₂ h
+    have h' : (⟨↑a₁, hBC (hAB a₁.property)⟩ : C) = ⟨↑a₂, hBC (hAB a₂.property)⟩ := f.injective h
+    rw [Subtype.ext_iff] at h' ⊢
+    exact h'
+  have hD0 (x : A) : x ∈ D 0 ↔ ∃ y : B, ↑y ∉ A ∧ F y = x := by
+    simp only [D, Function.comp_apply, Function.Embedding.image_apply]
+    constructor
+    · rintro ⟨c, ⟨y, hyA, rfl⟩, rfl⟩
+      exact ⟨y, hyA, rfl⟩
+    · rintro ⟨y, hyA, rfl⟩
+      exact ⟨⟨↑y, hBC y.property⟩, ⟨y, hyA, rfl⟩, rfl⟩
+  have hDsucc (n : ℕ) (x : A) : x ∈ D (n + 1) ↔ ∃ a ∈ D n, G a = x := by
+    change x ∈ (f.image ∘ (B.embeddingOfSubset _ hBC).image ∘
+      (A.embeddingOfSubset _ hAB).image) (D n) ↔ ∃ a ∈ D n, G a = x
+    simp only [Function.comp_apply, Function.Embedding.image_apply, Set.mem_image]
+    constructor
+    · rintro ⟨c, ⟨b, ⟨a, ha, rfl⟩, rfl⟩, rfl⟩
+      exact ⟨a, ha, rfl⟩
+    · rintro ⟨a, ha, rfl⟩
+      exact ⟨⟨↑a, hBC (hAB a.property)⟩, ⟨⟨↑a, hAB a.property⟩, ⟨a, ha, rfl⟩, rfl⟩, rfl⟩
+  have hdisj : ∀ n m, n < m → Disjoint (D n) (D m) := by
+    intro n
+    induction n with
+    | zero =>
+      intro m hm
+      obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+      rw [Set.disjoint_left]
+      intro x hx0 hxk
+      obtain ⟨y, hyA, hFy⟩ := (hD0 x).mp hx0
+      obtain ⟨a, _, hGa⟩ := (hDsucc k x).mp hxk
+      have h_eq : (⟨↑y, hBC y.property⟩ : C) = ⟨↑a, hBC (hAB a.property)⟩ :=
+        f.injective (hFy.trans hGa.symm)
+      have h_val : (y : X) = (a : X) := congrArg Subtype.val h_eq
+      exact hyA (h_val ▸ a.property)
+    | succ n ih =>
+      intro m hm
+      obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+      have ih' := ih k (by omega)
+      rw [Set.disjoint_left]
+      intro x hxn hxk
+      obtain ⟨a, ha, hGa⟩ := (hDsucc n x).mp hxn
+      obtain ⟨b, hb, hGb⟩ := (hDsucc k x).mp hxk
+      have hab : a = b := hG_inj (hGa.trans hGb.symm)
+      subst hab
+      exact (Set.disjoint_left.mp ih') ha hb
+  constructor
+  · intro i _ j _ hij
+    rcases lt_trichotomy i j with hlt | rfl | hgt
+    · exact hdisj i j hlt
+    · exact absurd rfl hij
+    · exact (hdisj j i hgt).symm
+  · intro g
+    have h_ex : ∀ x ∈ ⋃ n, D n, ∃ y : B, F y = x := by
+      intro x hx
+      rw [Set.mem_iUnion] at hx
+      obtain ⟨n, hn⟩ := hx
+      cases n with
+      | zero =>
+        obtain ⟨y, _, hFy⟩ := (hD0 x).mp hn
+        exact ⟨y, hFy⟩
+      | succ k =>
+        obtain ⟨a, _, hGa⟩ := (hDsucc k x).mp hn
+        exact ⟨⟨↑a, hAB a.property⟩, hGa⟩
+    have hg_mem {x : A} (hx : x ∈ ⋃ n, D n) : F (g x) = x := by
+      dsimp only [g]
+      split_ifs with h'
+      · exact h'.2.choose_spec
+      · exact absurd ⟨hx, h_ex x hx⟩ h'
+    have hg_not_mem {x : A} (hx : x ∉ ⋃ n, D n) : g x = ⟨↑x, hAB x.property⟩ := by
+      dsimp only [g]
+      split_ifs with h'
+      · exact absurd h'.1 hx
+      · rfl
+    have h_mixed {x₁ x₂ : A} (h₁ : x₁ ∈ ⋃ n, D n) (h₂ : x₂ ∉ ⋃ n, D n) (heq : g x₁ = g x₂) :
+        False := by
+      have hGx₂ : G x₂ = x₁ := by
+        have h1 := hg_mem h₁
+        rw [heq, hg_not_mem h₂] at h1
+        exact h1
+      obtain ⟨n, hn⟩ := Set.mem_iUnion.mp h₁
+      cases n with
+      | zero =>
+        obtain ⟨y, hyA, hFy⟩ := (hD0 x₁).mp hn
+        have h_eq : (⟨↑y, hBC y.property⟩ : C) = ⟨↑x₂, hBC (hAB x₂.property)⟩ :=
+          f.injective (hFy.trans hGx₂.symm)
+        have h_val : (y : X) = (x₂ : X) := congrArg Subtype.val h_eq
+        exact hyA (h_val ▸ x₂.property)
+      | succ k =>
+        obtain ⟨a, ha, hGa⟩ := (hDsucc k x₁).mp hn
+        have h_eq : x₂ = a := hG_inj (hGx₂.trans hGa.symm)
+        exact h₂ (Set.mem_iUnion.mpr ⟨k, h_eq ▸ ha⟩)
+    constructor
+    · intro x₁ x₂ heq
+      by_cases h₁ : x₁ ∈ ⋃ n, D n <;> by_cases h₂ : x₂ ∈ ⋃ n, D n
+      · rw [← hg_mem h₁, ← hg_mem h₂, heq]
+      · exact False.elim (h_mixed h₁ h₂ heq)
+      · exact False.elim (h_mixed h₂ h₁ heq.symm)
+      · rw [hg_not_mem h₁, hg_not_mem h₂] at heq
+        rw [Subtype.ext_iff] at heq ⊢
+        exact heq
+    · intro y
+      by_cases hz : F y ∈ ⋃ n, D n
+      · use F y
+        exact hF_inj (hg_mem hz)
+      · have hy0 : F y ∉ D 0 := fun h ↦ hz (Set.mem_iUnion.mpr ⟨0, h⟩)
+        have hyA : (y : X) ∈ A := by
+          by_contra hnot
+          exact hy0 ((hD0 (F y)).mpr ⟨y, hnot, rfl⟩)
+        let x : A := ⟨↑y, hyA⟩
+        have hx_not : x ∉ ⋃ n, D n := by
+          intro hx
+          rw [Set.mem_iUnion] at hx
+          obtain ⟨n, hn⟩ := hx
+          apply hz
+          rw [Set.mem_iUnion]
+          exact ⟨n + 1, (hDsucc n (F y)).mpr ⟨x, hn, rfl⟩⟩
+        use x
+        rw [hg_not_mem hx_not]
 
 abbrev LeCard (X Y: Type) : Prop := ∃ f: X → Y, Function.Injective f
 
 /-- Exercise 8.3.3 -/
 theorem Schroder_Bernstein {X Y:Type} (hXY : LeCard X Y) (hYX : LeCard Y X) : EqualCard X Y := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨fXY, hfXY⟩ := hXY
+  obtain ⟨fYX, hfYX⟩ := hYX
+  let C : Set X := Set.univ
+  let B : Set X := Set.range fYX
+  let A : Set X := Set.range (fYX ∘ fXY)
+  have hAB : A ⊆ B := by
+    rintro _ ⟨x, rfl⟩
+    exact ⟨fXY x, rfl⟩
+  have hBC : B ⊆ C := Set.subset_univ B
+  let f : C ↪ A :=
+    { toFun := fun x ↦ ⟨fYX (fXY x.1), ⟨x.1, rfl⟩⟩
+      inj' := by
+        intro x₁ x₂ h
+        have h' : fYX (fXY x₁.1) = fYX (fXY x₂.1) := congrArg Subtype.val h
+        exact Subtype.ext (hfXY (hfYX h')) }
+  have hXA : EqualCard X A := by
+    refine ⟨fun x ↦ ⟨fYX (fXY x), ⟨x, rfl⟩⟩, ?_, ?_⟩
+    · intro x₁ x₂ h
+      exact hfXY (hfYX (congrArg Subtype.val h))
+    · rintro ⟨_, ⟨x, rfl⟩⟩
+      exact ⟨x, rfl⟩
+  have hAB_eq : EqualCard A B := ⟨_, (Schroder_Bernstein_lemma hAB hBC f).2⟩
+  have hYB : EqualCard Y B := by
+    refine ⟨fun y ↦ ⟨fYX y, ⟨y, rfl⟩⟩, ?_, ?_⟩
+    · intro y₁ y₂ h
+      exact hfYX (congrArg Subtype.val h)
+    · rintro ⟨_, ⟨y, rfl⟩⟩
+      exact ⟨y, rfl⟩
+  exact hXA.trans (hAB_eq.trans hYB.symm)
 
 abbrev LtCard (X Y: Type) : Prop := LeCard X Y ∧ ¬ EqualCard X Y
 
 /-- Exercise 8.3.4 -/
-example {X:Type} : LtCard X (Set X) := by sorry
+example {X:Type} : LtCard X (Set X) := by
+  -- [Exercise solution]
+  constructor
+  · use fun x ↦ {x}
+    intro x y h
+    simpa using h
+  · exact EqualCard.power_set_false X
 
 example {A B C: Type} (hAB: LtCard A B) (hBC: LtCard B C) :
   LtCard A C := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨⟨f, hf⟩, _⟩ := hAB
+  obtain ⟨⟨g, hg⟩, hneBC⟩ := hBC
+  constructor
+  · exact ⟨g ∘ f, hg.comp hf⟩
+  · intro hAC
+    obtain ⟨h, hh⟩ := hAC.symm
+    have hCB : LeCard C B := ⟨f ∘ h, hf.comp hh.injective⟩
+    have hBC_eq : EqualCard B C := Schroder_Bernstein ⟨g, hg⟩ hCB
+    exact hneBC hBC_eq
 
 abbrev CardOrder : Preorder Type := {
   le := LeCard
   lt := LtCard
   le_refl := by
-    sorry
+    -- [Exercise solution]
+    intro X
+    exact ⟨id, Function.injective_id⟩
   le_trans := by
-    sorry
+    -- [Exercise solution]
+    intro X Y Z ⟨f, hf⟩ ⟨g, hg⟩
+    exact ⟨g ∘ f, hg.comp hf⟩
   lt_iff_le_not_ge := by
-    sorry
+    -- [Exercise solution]
+    intro X Y
+    constructor
+    · intro ⟨hXY, hne⟩
+      exact ⟨hXY, fun hYX ↦ hne (Schroder_Bernstein hXY hYX)⟩
+    · intro ⟨hXY, hnYX⟩
+      refine ⟨hXY, fun heq ↦ hnYX ?_⟩
+      obtain ⟨g, hg⟩ := heq.symm
+      exact ⟨g, hg.injective⟩
 }
 
 /-- Exercise 8.3.5 -/
 example (X:Type) : ¬ CountablyInfinite (Set X) := by
-  sorry
+  -- [Exercise solution]
+  intro hcount
+  obtain hfin | hinf := finite_or_infinite X
+  · have hfin_set : Finite (Set X) := inferInstance
+    rw [← not_infinite_iff_finite] at hfin_set
+    exact hfin_set hcount.toInfinite
+  · have h_emb : ℕ ↪ X := Infinite.natEmbedding X
+    have h_le1 : LeCard (Set ℕ) (Set X) :=
+      ⟨Set.image h_emb, Set.image_injective.mpr h_emb.injective⟩
+    obtain ⟨f, hf⟩ := hcount
+    have h_le2 : LeCard (Set X) ℕ := ⟨f, hf.injective⟩
+    obtain ⟨f1, hf1⟩ := h_le1
+    obtain ⟨f2, hf2⟩ := h_le2
+    have h_le_nat : LeCard (Set ℕ) ℕ := ⟨f2 ∘ f1, hf2.comp hf1⟩
+    have h_nat_le : LeCard ℕ (Set ℕ) := ⟨fun n ↦ {n}, fun _ _ h ↦ by simpa using h⟩
+    have heq : EqualCard ℕ (Set ℕ) := Schroder_Bernstein h_nat_le h_le_nat
+    exact EqualCard.power_set_false ℕ heq
 
 end Chapter8

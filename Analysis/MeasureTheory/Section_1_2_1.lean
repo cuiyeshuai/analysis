@@ -86,7 +86,200 @@ theorem Lebesgue_outer_measure.nonneg {d: ℕ} (E : Set (EuclideanSpace' d)) :
 /-- Exercise 1.2.3(iii) (Countable subadditivity) -/
 theorem Lebesgue_outer_measure.union_le {d: ℕ} (E : ℕ → Set (EuclideanSpace' d)) :
     Lebesgue_outer_measure (⋃ i, E i) ≤ ∑' i, Lebesgue_outer_measure (E i) := by
-  sorry
+  -- [Exercise solution]
+  obtain rfl | hd := Nat.eq_zero_or_pos d
+  · -- Dimension 0: outer measure is 1 for nonempty sets and 0 for the empty set
+    rw [Lebesgue_outer_measure_of_dim_zero]
+    by_cases hne : (⋃ i, E i).Nonempty
+    · simp only [hne, ↓reduceIte]
+      obtain ⟨x, hx⟩ := hne
+      rw [Set.mem_iUnion] at hx
+      obtain ⟨i₀, hi₀⟩ := hx
+      have hne_i₀ : (E i₀).Nonempty := ⟨x, hi₀⟩
+      have h_i₀ : Lebesgue_outer_measure (E i₀) = 1 := by
+        simp only [Lebesgue_outer_measure_of_dim_zero, hne_i₀, ↓reduceIte]
+      let f : ℕ → ENNReal := fun i => (Lebesgue_outer_measure (E i)).toENNReal
+      have hf_eq : ∀ i, Lebesgue_outer_measure (E i) = (f i : EReal) := fun i =>
+        (EReal.coe_toENNReal (Lebesgue_outer_measure.nonneg (E i))).symm
+      let φ : ENNReal →+ EReal := {
+        toFun := (↑·)
+        map_zero' := by simp
+        map_add' := EReal.coe_ennreal_add
+      }
+      have h_tsum_eq : ∑' i, Lebesgue_outer_measure (E i) = ((∑' i, f i : ENNReal) : EReal) := by
+        calc ∑' i, Lebesgue_outer_measure (E i)
+            = ∑' i, φ (f i) := tsum_congr hf_eq
+          _ = φ (∑' i, f i) := (Summable.map_tsum CompleteLattice.summable φ continuous_coe_ennreal_ereal).symm
+      rw [h_tsum_eq]
+      have h_f_i₀ : f i₀ = 1 := by
+        apply EReal.coe_ennreal_eq_coe_ennreal_iff.mp
+        rw [← hf_eq i₀, h_i₀]
+        rfl
+      have h_le_enn : (1 : ENNReal) ≤ ∑' i, f i := by
+        rw [← h_f_i₀]
+        exact le_tsum f i₀
+      exact_mod_cast h_le_enn
+    · simp only [hne, ↓reduceIte]
+      exact tsum_nonneg (fun i => Lebesgue_outer_measure.nonneg (E i))
+  · -- Positive dimension: use the ε / 2^(i+1) argument
+    by_cases h_top : ∑' i, Lebesgue_outer_measure (E i) = ⊤
+    · rw [h_top]
+      exact le_top
+    -- Lift terms to ENNReal to manipulate infinite sums cleanly
+    let f : ℕ → ENNReal := fun i => (Lebesgue_outer_measure (E i)).toENNReal
+    have hf_eq : ∀ i, Lebesgue_outer_measure (E i) = (f i : EReal) := fun i =>
+      (EReal.coe_toENNReal (Lebesgue_outer_measure.nonneg (E i))).symm
+    let φ : ENNReal →+ EReal := {
+      toFun := (↑·)
+      map_zero' := by simp
+      map_add' := EReal.coe_ennreal_add
+    }
+    have h_tsum_eq : ∑' i, Lebesgue_outer_measure (E i) = ((∑' i, f i : ENNReal) : EReal) := by
+      calc ∑' i, Lebesgue_outer_measure (E i)
+          = ∑' i, φ (f i) := tsum_congr hf_eq
+        _ = φ (∑' i, f i) := (Summable.map_tsum CompleteLattice.summable φ continuous_coe_ennreal_ereal).symm
+    have h_enn_ne_top : (∑' i, f i) ≠ ⊤ := by
+      intro h_eq
+      rw [h_eq, EReal.coe_ennreal_top] at h_tsum_eq
+      exact h_top h_tsum_eq
+    have h_each_ne_top : ∀ i, Lebesgue_outer_measure (E i) ≠ ⊤ := by
+      intro i h_eq
+      have hfi_top : f i = ⊤ := by simp [f, h_eq]
+      have h_le : f i ≤ ∑' j, f j := le_tsum f i
+      rw [hfi_top] at h_le
+      exact h_enn_ne_top (top_le_iff.mp h_le)
+    -- Apply EReal epsilon argument
+    apply EReal.le_of_forall_pos_le_add'
+    intro ε hε
+    -- For each i, choose a cover S_i of E i with sum ≤ m*(E i) + ε / 2^(i+1)
+    have h_choose_cover : ∀ i : ℕ, ∃ S : ℕ → Box d,
+        E i ⊆ ⋃ n, (S n).toSet ∧
+        ∑' n, (S n).volume.toEReal ≤ Lebesgue_outer_measure (E i) + ((ε / 2 ^ (i + 1) : ℝ) : EReal) := by
+      intro i
+      let δ : ℝ := ε / 2 ^ (i + 1)
+      have hδ_pos : 0 < δ := by positivity
+      let img_set := ((fun S : ℕ → Box d ↦ ∑' n, (S n).volume.toEReal)) ''
+        { S | E i ⊆ ⋃ n, (S n).toSet }
+      have h_inf_eq : Lebesgue_outer_measure (E i) = sInf img_set :=
+        Lebesgue_outer_measure_eq_nat_indexed hd (E i)
+      have h_ne_bot : Lebesgue_outer_measure (E i) ≠ ⊥ := by
+        intro h_bot
+        have h_nonneg := Lebesgue_outer_measure.nonneg (E i)
+        rw [h_bot] at h_nonneg
+        exact not_le.mpr EReal.bot_lt_zero h_nonneg
+      have h_lt : sInf img_set < sInf img_set + (δ : EReal) := by
+        rw [← h_inf_eq]
+        exact EReal.lt_add_of_pos_coe hδ_pos h_ne_bot (h_each_ne_top i)
+      have h_not_lb : ¬ (sInf img_set + (δ : EReal) ∈ lowerBounds img_set) := by
+        intro h_lb
+        have h_le : sInf img_set + (δ : EReal) ≤ sInf img_set := (isGLB_sInf img_set).2 h_lb
+        exact not_lt.mpr h_le h_lt
+      unfold lowerBounds at h_not_lb
+      simp only [Set.mem_ofPred_eq] at h_not_lb
+      push Not at h_not_lb
+      obtain ⟨v, ⟨S, hS_cover, rfl⟩, hv_lt⟩ := h_not_lb
+      refine ⟨S, hS_cover, ?_⟩
+      rw [h_inf_eq]
+      exact le_of_lt hv_lt
+    classical
+    let S : ℕ → ℕ → Box d := fun i => (h_choose_cover i).choose
+    have hS_cover : ∀ i, E i ⊆ ⋃ n, (S i n).toSet := fun i => (h_choose_cover i).choose_spec.1
+    have hS_bound : ∀ i, ∑' n, (S i n).volume.toEReal ≤
+        Lebesgue_outer_measure (E i) + ((ε / 2 ^ (i + 1) : ℝ) : EReal) :=
+      fun i => (h_choose_cover i).choose_spec.2
+    -- Combine the countable family of covers into a single ℕ-indexed cover using Nat.unpair
+    let T : ℕ → Box d := fun k => S (Nat.unpair k).1 (Nat.unpair k).2
+    have hT_cover : (⋃ i, E i) ⊆ ⋃ k, (T k).toSet := by
+      intro x hx
+      rw [Set.mem_iUnion] at hx
+      obtain ⟨i, hi⟩ := hx
+      have hxi := hS_cover i hi
+      rw [Set.mem_iUnion] at hxi
+      obtain ⟨n, hn⟩ := hxi
+      rw [Set.mem_iUnion]
+      refine ⟨Nat.pair i n, ?_⟩
+      simp only [T, Nat.unpair_pair]
+      exact hn
+    have h_outer_le : Lebesgue_outer_measure (⋃ i, E i) ≤ ∑' k, (T k).volume.toEReal := by
+      rw [Lebesgue_outer_measure_eq_nat_indexed hd]
+      apply csInf_le
+      · use 0
+        rintro v ⟨S', _, rfl⟩
+        apply tsum_nonneg
+        intro k
+        exact EReal.coe_nonneg.mpr (by
+          unfold Box.volume
+          apply Finset.prod_nonneg
+          intro j _
+          unfold BoundedInterval.length
+          exact le_max_right _ _)
+      · exact ⟨T, hT_cover, rfl⟩
+    -- Compute and bound ∑' k, (T k).volume.toEReal via ENNReal
+    let g : ℕ × ℕ → ENNReal := fun p => ENNReal.ofReal (S p.1 p.2).volume
+    have h_vol_nn : ∀ i n, 0 ≤ (S i n).volume := fun i n => by
+      unfold Box.volume
+      apply Finset.prod_nonneg
+      intro j _
+      unfold BoundedInterval.length
+      exact le_max_right _ _
+    have hT_tsum_eq : ∑' k, (T k).volume.toEReal = φ (∑' k, g (Nat.unpair k)) := by
+      have h_term : ∀ k, (T k).volume.toEReal = φ (g (Nat.unpair k)) := fun k => by
+        show ((S (Nat.unpair k).1 (Nat.unpair k).2).volume : EReal) =
+          ↑(ENNReal.ofReal (S (Nat.unpair k).1 (Nat.unpair k).2).volume)
+        rw [EReal.coe_ennreal_ofReal, max_eq_left (h_vol_nn _ _)]
+      calc ∑' k, (T k).volume.toEReal
+          = ∑' k, φ (g (Nat.unpair k)) := tsum_congr h_term
+        _ = φ (∑' k, g (Nat.unpair k)) :=
+            (Summable.map_tsum CompleteLattice.summable φ continuous_coe_ennreal_ereal).symm
+    have h_unpair_tsum : ∑' k, g (Nat.unpair k) = ∑' i, ∑' n, g (i, n) := by
+      calc ∑' k, g (Nat.unpair k)
+          = ∑' p : ℕ × ℕ, g p := Nat.pairEquiv.symm.tsum_eq g
+        _ = ∑' i, ∑' n, g (i, n) := tsum_prod'
+    have h_row_bound : ∀ i, ∑' n, g (i, n) ≤ f i + ENNReal.ofReal (ε / 2 ^ (i + 1)) := by
+      intro i
+      rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_add]
+      have h_lhs : (↑(∑' n, g (i, n)) : EReal) = ∑' n, (S i n).volume.toEReal := by
+        have h_term : ∀ n, φ (g (i, n)) = (S i n).volume.toEReal := fun n => by
+          show ↑(ENNReal.ofReal (S i n).volume) = ((S i n).volume : EReal)
+          rw [EReal.coe_ennreal_ofReal, max_eq_left (h_vol_nn i n)]
+        calc (↑(∑' n, g (i, n)) : EReal)
+            = φ (∑' n, g (i, n)) := rfl
+          _ = ∑' n, φ (g (i, n)) := Summable.map_tsum CompleteLattice.summable φ continuous_coe_ennreal_ereal
+          _ = ∑' n, (S i n).volume.toEReal := tsum_congr h_term
+      have h_rhs : (f i : EReal) + ↑(ENNReal.ofReal (ε / 2 ^ (i + 1))) =
+          Lebesgue_outer_measure (E i) + ((ε / 2 ^ (i + 1) : ℝ) : EReal) := by
+        rw [← hf_eq i, EReal.coe_ennreal_ofReal, max_eq_left (by positivity)]
+      rw [h_lhs, h_rhs]
+      exact hS_bound i
+    have h_geom_eq : (fun i : ℕ => ε / 2 ^ (i + 1)) = (fun i : ℕ => (ε / 2) * (1 / 2 : ℝ) ^ i) := by
+      ext i
+      simp only [pow_succ, one_div, inv_pow]
+      ring
+    have h_geom_summable : Summable (fun i : ℕ => ε / 2 ^ (i + 1)) := by
+      rw [h_geom_eq]
+      exact (summable_geometric_of_lt_one (by norm_num) (by norm_num)).mul_left (ε / 2)
+    have h_geom_sum : ∑' i : ℕ, ε / 2 ^ (i + 1) = ε := by
+      rw [h_geom_eq, tsum_mul_left,
+        tsum_geometric_of_lt_one (by norm_num : (0 : ℝ) ≤ 1 / 2) (by norm_num : (1 : ℝ) / 2 < 1)]
+      ring
+    have h_enn_sum_bound : ∑' k, g (Nat.unpair k) ≤ (∑' i, f i) + ENNReal.ofReal ε := by
+      calc ∑' k, g (Nat.unpair k)
+          = ∑' i, ∑' n, g (i, n) := h_unpair_tsum
+        _ ≤ ∑' i, (f i + ENNReal.ofReal (ε / 2 ^ (i + 1))) :=
+            tsum_le_tsum h_row_bound
+        _ = (∑' i, f i) + ∑' i, ENNReal.ofReal (ε / 2 ^ (i + 1)) :=
+            tsum_add
+        _ = (∑' i, f i) + ENNReal.ofReal (∑' i : ℕ, ε / 2 ^ (i + 1)) := by
+            congr 1
+            exact (ENNReal.ofReal_tsum_of_nonneg (fun i => by positivity) h_geom_summable).symm
+        _ = (∑' i, f i) + ENNReal.ofReal ε := by rw [h_geom_sum]
+    calc Lebesgue_outer_measure (⋃ i, E i)
+        ≤ ∑' k, (T k).volume.toEReal := h_outer_le
+      _ = φ (∑' k, g (Nat.unpair k)) := hT_tsum_eq
+      _ ≤ φ ((∑' i, f i) + ENNReal.ofReal ε) := EReal.coe_ennreal_le_coe_ennreal_iff.mpr h_enn_sum_bound
+      _ = (∑' i, Lebesgue_outer_measure (E i)) + (ε : EReal) := by
+          show ((∑' i, f i + ENNReal.ofReal ε : ENNReal) : EReal) = _
+          rw [EReal.coe_ennreal_add, ← h_tsum_eq, EReal.coe_ennreal_ofReal, max_eq_left (le_of_lt hε)]
 
 /-- Finite subadditivity -/
 theorem Lebesgue_outer_measure.finite_union_le {d n:ℕ} (E: Fin n → Set (EuclideanSpace' d)) :
@@ -2173,7 +2366,31 @@ example : set_dist (Ico 0 1).toSet (Icc 1 2).toSet = 0 := by
 theorem dist_of_disj_compact_pos {d:ℕ} (E F: Set (EuclideanSpace' d)) (hEn: E.Nonempty) (hFn: F.Nonempty)
     (hE: IsCompact E) (hF: IsCompact F) (hdisj: E ∩ F = ∅) :
     set_dist E F > 0 := by
-  sorry
+  -- [Exercise solution]
+  -- Since E and F are compact and nonempty, E ×ˢ F is compact and nonempty
+  have hEF_compact : IsCompact (E ×ˢ F) := hE.prod hF
+  have hEF_nonempty : (E ×ˢ F).Nonempty := hEn.prod hFn
+  -- The distance function p ↦ dist p.1 p.2 is continuous on E ×ˢ F, so it attains its minimum
+  obtain ⟨⟨x₀, y₀⟩, hp₀_mem, hp₀_min⟩ :=
+    hEF_compact.exists_isMinOn hEF_nonempty continuous_dist.continuousOn
+  have hx₀ : x₀ ∈ E := hp₀_mem.1
+  have hy₀ : y₀ ∈ F := hp₀_mem.2
+  -- Since E and F are disjoint, x₀ ≠ y₀, so dist x₀ y₀ > 0
+  have hne : x₀ ≠ y₀ := by
+    intro heq
+    have h_inter : x₀ ∈ E ∩ F := ⟨hx₀, heq ▸ hy₀⟩
+    rw [hdisj] at h_inter
+    exact h_inter
+  have h_pos : 0 < dist x₀ y₀ := dist_pos.mpr hne
+  -- Show dist x₀ y₀ ≤ set_dist E F since it is a lower bound for the image of dist on E ×ˢ F
+  have h_le : dist x₀ y₀ ≤ set_dist E F := by
+    unfold set_dist
+    apply le_csInf
+    · exact ⟨dist x₀ y₀, (x₀, y₀), hp₀_mem, rfl⟩
+    · intro r hr
+      obtain ⟨p, hp, rfl⟩ := hr
+      exact hp₀_min hp
+  exact lt_of_lt_of_le h_pos h_le
 
 -- ========================================================================
 -- Start of Helper lemmas for Lemma 1.2.6
@@ -4343,7 +4560,48 @@ theorem Box.sum_volume_eq {d:ℕ} (B B': ℕ → Box d) (hdisj: Pairwise (Functi
 theorem Lebesgue_outer_measure.eq_Jordan_inner_of_boxes {d:ℕ} (E: Set (EuclideanSpace' d)) (B: ℕ → Box d)
     (hE: E = ⋃ n, (B n).toSet) (hdisj: Pairwise (Function.onFun AlmostDisjoint B)) :
     Lebesgue_outer_measure E = Jordan_inner_measure' E := by
-  sorry
+  -- [Exercise solution]
+  apply le_antisymm
+  · -- Direction (≤): m*(E) = ∑' n, |B n| ≤ Jordan_inner_measure' E
+    have h_outer_eq : Lebesgue_outer_measure E = ∑' n, (B n).volume.toEReal := by
+      rw [hE, Lebesgue_outer_measure.union_of_almost_disjoint hdisj]
+      apply tsum_congr
+      intro n
+      rw [Lebesgue_outer_measure.elementary _ (IsElementary.box (B n)), IsElementary.measure_of_box]
+    rw [h_outer_eq]
+    -- Each finite partial union ⋃ i : Fin N, (B i).toSet is an elementary subset of E
+    have h_range_le : ∀ N : ℕ, (∑ i ∈ Finset.range N, (B i).volume : EReal) ≤ Jordan_inner_measure' E := by
+      intro N
+      let A : Set (EuclideanSpace' d) := ⋃ i : Fin N, (B i.val).toSet
+      have hA_sub : A ⊆ E := by
+        rw [hE]
+        apply Set.iUnion_subset
+        intro i
+        exact Set.subset_iUnion (fun n => (B n).toSet) i.val
+      have hA_elem : IsElementary A := IsElementary.iUnion_boxes (fun i : Fin N => B i.val)
+      have h_pw : Pairwise (Function.onFun AlmostDisjoint (fun i : Fin N => B i.val)) :=
+        AlmostDisjoint.restrict_fin hdisj N
+      have hA_measure : hA_elem.measure = ∑ i : Fin N, (B i.val).volume :=
+        IsElementary.almost_disjoint hA_elem (fun i : Fin N => B i.val) rfl h_pw
+      have h_eq_fin : (∑ i ∈ Finset.range N, ((B i).volume : EReal)) =
+          (∑ i : Fin N, ((B i.val).volume : EReal)) := by
+        conv_lhs => rw [← Fin.sum_univ_eq_sum_range (fun i => ((B i).volume : EReal)) N]
+      calc (∑ i ∈ Finset.range N, (B i).volume : EReal)
+          = ∑ i : Fin N, ((B i.val).volume : EReal) := h_eq_fin
+        _ = ((∑ i : Fin N, (B i.val).volume : ℝ) : EReal) :=
+            (EReal.coe_finset_sum (fun i _ => Box.volume_nonneg (B i.val))).symm
+        _ = (hA_elem.measure : EReal) := by rw [hA_measure]
+        _ ≤ Jordan_inner_measure' E := by
+            apply le_sSup
+            exact ⟨A, hA_elem, hA_sub, rfl⟩
+    exact EReal.tsum_le_of_sum_range_le (fun n => Box.volume_nonneg (B n)) h_range_le
+  · -- Direction (≥): every elementary subset A ⊆ E has measure = m*(A) ≤ m*(E)
+    apply sSup_le
+    intro m hm
+    obtain ⟨A, hA, hAE, rfl⟩ := hm
+    calc (hA.measure : EReal)
+        = Lebesgue_outer_measure A := (Lebesgue_outer_measure.elementary A hA).symm
+      _ ≤ Lebesgue_outer_measure E := Lebesgue_outer_measure.mono hAE
 
 def IsCube {d:ℕ} (B: Box d) : Prop := ∃ r, ∀ i, |B.side i|ₗ = r
 
@@ -5630,4 +5888,85 @@ lemma Lebesgue_outer_measure.finite_of_compact {d : ℕ} {E : Set (EuclideanSpac
   exact ne_top_of_le_ne_top h_B_finite (Lebesgue_outer_measure.mono h_E_sub_B)
 
 /-- Exercise 1.2.6 -/
-example : ∃ (d:ℕ) (E: Set (EuclideanSpace' d)), Lebesgue_outer_measure E ≠ sSup { M | ∃ U, U ⊆ E ∧ IsOpen U ∧ M = Lebesgue_outer_measure U} := by sorry
+example : ∃ (d:ℕ) (E: Set (EuclideanSpace' d)), Lebesgue_outer_measure E ≠ sSup { M | ∃ U, U ⊆ E ∧ IsOpen U ∧ M = Lebesgue_outer_measure U} := by
+  -- [Exercise solution]
+  -- Take d = 1 and E = the irrationals in ℝ (embedded in EuclideanSpace' 1)
+  let E : Set (EuclideanSpace' 1) := Real.equiv_EuclideanSpace' '' { x : ℝ | Irrational x }
+  let Q : Set (EuclideanSpace' 1) := Real.equiv_EuclideanSpace' '' (Set.range (fun q : ℚ => (q : ℝ)))
+  refine ⟨1, E, ?_⟩
+  -- Step 1: Q is countable, so m*(Q) = 0
+  have hQ_zero : Lebesgue_outer_measure Q = 0 := by
+    apply Countable.Lebesgue_measure (by omega : 0 < 1)
+    apply Set.Countable.image
+    exact Set.countable_range (fun q : ℚ => (q : ℝ))
+  -- Step 2: E ∪ Q = Set.univ, so m*(E) = ⊤
+  have h_union_univ : (Set.univ : Set (EuclideanSpace' 1)) = E ∪ Q := by
+    ext x
+    simp only [Set.mem_univ, Set.mem_union, true_iff]
+    let r : ℝ := EuclideanSpace'.equiv_Real x
+    have hx_eq : Real.equiv_EuclideanSpace' r = x := Real.equiv_EuclideanSpace'.apply_symm_apply x
+    by_cases hr : Irrational r
+    · left
+      exact ⟨r, hr, hx_eq⟩
+    · right
+      simp only [Irrational, Set.mem_range, not_not] at hr
+      exact ⟨r, hr, hx_eq⟩
+  have hE_top : Lebesgue_outer_measure E = ⊤ := by
+    have h_univ_top : Lebesgue_outer_measure (Set.univ : Set (EuclideanSpace' 1)) = ⊤ :=
+      Lebesgue_outer_measure.univ (hd := by omega)
+    have h_subadd : Lebesgue_outer_measure (E ∪ Q) ≤ Lebesgue_outer_measure E + Lebesgue_outer_measure Q := by
+      let F : Fin 2 → Set (EuclideanSpace' 1) := ![E, Q]
+      have h_eq : E ∪ Q = ⋃ i, F i := by
+        ext x
+        simp only [Set.mem_union, Set.mem_iUnion, F]
+        constructor
+        · intro hx
+          rcases hx with hx | hx
+          · exact ⟨0, hx⟩
+          · exact ⟨1, hx⟩
+        · intro ⟨i, hi⟩
+          fin_cases i
+          · left; exact hi
+          · right; exact hi
+      rw [h_eq]
+      calc Lebesgue_outer_measure (⋃ i, F i)
+          ≤ ∑ i : Fin 2, Lebesgue_outer_measure (F i) := Lebesgue_outer_measure.finite_union_le F
+        _ = Lebesgue_outer_measure E + Lebesgue_outer_measure Q := by
+            simp [Fin.sum_univ_two, F]
+    rw [← h_union_univ, h_univ_top, hQ_zero, add_zero] at h_subadd
+    exact top_le_iff.mp h_subadd
+  -- Step 3: Any open subset U ⊆ E must be empty (by density of ℚ), so sSup ≤ 0
+  have h_open_empty : ∀ U : Set (EuclideanSpace' 1), U ⊆ E → IsOpen U → U = ∅ := by
+    intro U hUE hU_open
+    by_contra hne
+    obtain ⟨x, hx⟩ := Set.nonempty_iff_ne_empty.mpr hne
+    obtain ⟨ε, hε, hball⟩ := Metric.isOpen_iff.mp hU_open x hx
+    -- Find a rational within ε of x 0
+    obtain ⟨q, hq⟩ := Rat.denseRange_cast.exists_dist_lt (x 0) hε
+    let y : EuclideanSpace' 1 := Real.equiv_EuclideanSpace' (q : ℝ)
+    have hy_ball : y ∈ Metric.ball x ε := by
+      rw [Metric.mem_ball, dist_eq_norm]
+      have h_norm : ‖y - x‖ = |(q : ℝ) - x 0| := by
+        rw [EuclideanSpace'.norm_eq]
+        simp only [Finset.univ_unique, Fin.default_eq_zero, Fin.isValue, Finset.sum_singleton]
+        rw [Real.sqrt_sq_eq_abs]
+        simp [y]
+      rw [h_norm, ← Real.dist_eq, dist_comm]
+      exact hq
+    have hy_E : y ∈ E := hUE (hball hy_ball)
+    obtain ⟨r, hr_irr, hr_eq⟩ := hy_E
+    have h_val : r = (q : ℝ) := by
+      have := congrArg EuclideanSpace'.equiv_Real hr_eq
+      simpa [y] using this
+    rw [h_val] at hr_irr
+    exact hr_irr ⟨q, rfl⟩
+  have h_sup_le : sSup { M | ∃ U, U ⊆ E ∧ IsOpen U ∧ M = Lebesgue_outer_measure U } ≤ 0 := by
+    apply sSup_le
+    intro M hM
+    obtain ⟨U, hUE, hU_open, rfl⟩ := hM
+    rw [h_open_empty U hUE hU_open, Lebesgue_outer_measure.of_empty]
+  -- Step 4: Conclude ⊤ ≠ sSup ...
+  intro h_eq
+  rw [hE_top] at h_eq
+  rw [← h_eq] at h_sup_le
+  exact not_le.mpr (EReal.coe_lt_top 0) h_sup_le

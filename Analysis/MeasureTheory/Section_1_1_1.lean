@@ -1118,7 +1118,140 @@ theorem BoundedInterval.sample_finite (I : BoundedInterval) {N:ℕ} (hN: N ≠ 0
 theorem BoundedInterval.length_eq (I : BoundedInterval) :
   Filter.atTop.Tendsto (fun N:ℕ ↦ (N:ℝ)⁻¹ * Nat.card ↥(I.toSet ∩ (Set.range (fun n:ℤ ↦ (N:ℝ)⁻¹*n))))
   (nhds |I|ₗ) := by
-  sorry
+  -- [Exercise solution]
+  have h_upper : ∀ N : ℕ, 1 ≤ N →
+      (N:ℝ)⁻¹ * Nat.card ↥(I.toSet ∩ (Set.range (fun n:ℤ ↦ (N:ℝ)⁻¹*n))) ≤ |I|ₗ + (N:ℝ)⁻¹ := by
+    intro N hN
+    have hN_ne : N ≠ 0 := by omega
+    have hN_pos : (0:ℝ) < N := Nat.cast_pos.mpr hN
+    let f : ℤ → ℝ := fun n ↦ (N:ℝ)⁻¹ * n
+    let A := Finset.Icc ⌈(N:ℝ) * I.a⌉ ⌊(N:ℝ) * I.b⌋
+    have h_sub : I.toSet ∩ Set.range f ⊆ f '' (A : Set ℤ) := by
+      intro x ⟨hxI, n, hn⟩
+      have hx_Icc : x ∈ Set.Icc I.a I.b := by
+        have hx' : x ∈ (Icc I.a I.b : Set ℝ) :=
+          (BoundedInterval.subset_iff I (Icc I.a I.b)).mp (BoundedInterval.subset_Icc I) hxI
+        simpa [BoundedInterval.set_Icc] using hx'
+      simp only [f] at hn
+      subst hn
+      refine ⟨n, ?_, rfl⟩
+      rw [Finset.mem_coe, Finset.mem_Icc]
+      constructor
+      · refine Int.ceil_le.mpr ?_
+        calc (N:ℝ) * I.a ≤ (N:ℝ) * ((N:ℝ)⁻¹ * n) := by nlinarith [hx_Icc.1]
+          _ = n := by field_simp
+      · refine Int.le_floor.mpr ?_
+        calc (n:ℝ) = (N:ℝ) * ((N:ℝ)⁻¹ * n) := by field_simp
+          _ ≤ (N:ℝ) * I.b := by nlinarith [hx_Icc.2]
+    have h_card_le : Nat.card ↥(I.toSet ∩ Set.range f) ≤ A.card := by
+      have hfin : (f '' (A : Set ℤ)).Finite := (Finset.finite_toSet A).image f
+      calc Nat.card ↥(I.toSet ∩ Set.range f)
+          ≤ Nat.card ↥(f '' (A : Set ℤ)) := Nat.card_mono hfin h_sub
+        _ ≤ Nat.card ↥(A : Set ℤ) := Nat.card_image_le (Finset.finite_toSet A)
+        _ = A.card := by simp
+    have hA_bound : (A.card : ℝ) ≤ (N:ℝ) * |I|ₗ + 1 := by
+      by_cases hle : ⌈(N:ℝ) * I.a⌉ ≤ ⌊(N:ℝ) * I.b⌋
+      · have hA_eq : A.card = (⌊(N:ℝ) * I.b⌋ + 1 - ⌈(N:ℝ) * I.a⌉).toNat := Int.card_Icc _ _
+        have hA_nonneg : 0 ≤ ⌊(N:ℝ) * I.b⌋ + 1 - ⌈(N:ℝ) * I.a⌉ := by omega
+        have hA_cast : (A.card : ℝ) = ((⌊(N:ℝ) * I.b⌋ + 1 - ⌈(N:ℝ) * I.a⌉ : ℤ) : ℝ) := by
+          rw [hA_eq]
+          exact_mod_cast Int.toNat_of_nonneg hA_nonneg
+        rw [hA_cast]
+        push_cast
+        have h1 : (⌊(N:ℝ) * I.b⌋ : ℝ) ≤ (N:ℝ) * I.b := Int.floor_le _
+        have h2 : (N:ℝ) * I.a ≤ (⌈(N:ℝ) * I.a⌉ : ℝ) := Int.le_ceil _
+        have h3 : I.b - I.a ≤ |I|ₗ := le_max_left _ _
+        nlinarith
+      · have hA_empty : A = ∅ := Finset.Icc_eq_empty hle
+        rw [hA_empty, Finset.card_empty, Nat.cast_zero]
+        have hlen := BoundedInterval.length_nonneg I
+        nlinarith
+    have h_card_real : (Nat.card ↥(I.toSet ∩ Set.range f) : ℝ) ≤ (N:ℝ) * |I|ₗ + 1 :=
+      le_trans (Nat.cast_le.mpr h_card_le) hA_bound
+    calc (N:ℝ)⁻¹ * (Nat.card ↥(I.toSet ∩ Set.range f) : ℝ)
+        ≤ (N:ℝ)⁻¹ * ((N:ℝ) * |I|ₗ + 1) := by gcongr
+      _ = |I|ₗ + (N:ℝ)⁻¹ := by field_simp
+  have h_lower : ∀ N : ℕ, 1 ≤ N →
+      |I|ₗ - (N:ℝ)⁻¹ ≤ (N:ℝ)⁻¹ * Nat.card ↥(I.toSet ∩ (Set.range (fun n:ℤ ↦ (N:ℝ)⁻¹*n))) := by
+    intro N hN
+    have hN_ne : N ≠ 0 := by omega
+    have hN_pos : (0:ℝ) < N := Nat.cast_pos.mpr hN
+    by_cases h_le : I.b ≤ I.a
+    · have hlen : |I|ₗ = 0 := max_eq_right (sub_nonpos.mpr h_le)
+      rw [hlen]
+      have h_nonneg : 0 ≤ (N:ℝ)⁻¹ * Nat.card ↥(I.toSet ∩ Set.range (fun n:ℤ ↦ (N:ℝ)⁻¹*n)) := by
+        positivity
+      linarith [inv_nonneg.mpr hN_pos.le]
+    · push Not at h_le
+      have hlen : |I|ₗ = I.b - I.a := max_eq_left (sub_nonneg.mpr h_le.le)
+      let f : ℤ → ℝ := fun n ↦ (N:ℝ)⁻¹ * n
+      have hf_inj : Function.Injective f := by
+        intro m n hmn
+        have hmn' : (N:ℝ)⁻¹ * (m : ℝ) = (N:ℝ)⁻¹ * (n : ℝ) := hmn
+        have hinv_ne : (N:ℝ)⁻¹ ≠ 0 := inv_ne_zero hN_pos.ne'
+        exact Int.cast_injective (mul_left_cancel₀ hinv_ne hmn')
+      let B := Finset.Icc (⌊(N:ℝ) * I.a⌋ + 1) (⌈(N:ℝ) * I.b⌉ - 1)
+      have h_sub : f '' (B : Set ℤ) ⊆ I.toSet ∩ Set.range f := by
+        rintro x ⟨n, hn, rfl⟩
+        rw [Finset.mem_coe, Finset.mem_Icc] at hn
+        refine ⟨?_, ⟨n, rfl⟩⟩
+        apply (BoundedInterval.subset_iff (Ioo I.a I.b) I).mp (BoundedInterval.Ioo_subset I)
+        rw [BoundedInterval.set_Ioo, Set.mem_Ioo]
+        have ha1 : (N:ℝ) * I.a < (⌊(N:ℝ) * I.a⌋ : ℝ) + 1 := Int.lt_floor_add_one _
+        have ha2 : (⌊(N:ℝ) * I.a⌋ : ℝ) + 1 ≤ n := by exact_mod_cast hn.1
+        have hb1 : (n : ℝ) ≤ (⌈(N:ℝ) * I.b⌉ : ℝ) - 1 := by exact_mod_cast hn.2
+        have hb2 : (⌈(N:ℝ) * I.b⌉ : ℝ) - 1 < (N:ℝ) * I.b := by
+          linarith [Int.ceil_lt_add_one ((N:ℝ) * I.b)]
+        constructor
+        · calc I.a = (N:ℝ)⁻¹ * ((N:ℝ) * I.a) := by field_simp
+            _ < (N:ℝ)⁻¹ * n := by gcongr; linarith
+        · calc (N:ℝ)⁻¹ * n < (N:ℝ)⁻¹ * ((N:ℝ) * I.b) := by gcongr; linarith
+            _ = I.b := by field_simp
+      have h_le_card : B.card ≤ Nat.card ↥(I.toSet ∩ Set.range f) := by
+        have hfin : (I.toSet ∩ Set.range f).Finite :=
+          Set.finite_coe_iff.mp (I.sample_finite hN_ne)
+        calc B.card
+            = Nat.card ↥(B : Set ℤ) := by simp
+          _ = Nat.card ↥(f '' (B : Set ℤ)) := (Nat.card_image_of_injective hf_inj _).symm
+          _ ≤ Nat.card ↥(I.toSet ∩ Set.range f) := Nat.card_mono hfin h_sub
+      have hB_bound : (N:ℝ) * |I|ₗ - 1 ≤ (B.card : ℝ) := by
+        rw [hlen]
+        by_cases hle' : ⌊(N:ℝ) * I.a⌋ + 1 ≤ ⌈(N:ℝ) * I.b⌉ - 1
+        · have hB_eq : B.card = ((⌈(N:ℝ) * I.b⌉ - 1) + 1 - (⌊(N:ℝ) * I.a⌋ + 1)).toNat :=
+            Int.card_Icc _ _
+          have hB_nonneg : 0 ≤ (⌈(N:ℝ) * I.b⌉ - 1) + 1 - (⌊(N:ℝ) * I.a⌋ + 1) := by omega
+          have hB_cast : (B.card : ℝ) =
+              (((⌈(N:ℝ) * I.b⌉ - 1) + 1 - (⌊(N:ℝ) * I.a⌋ + 1) : ℤ) : ℝ) := by
+            rw [hB_eq]
+            exact_mod_cast Int.toNat_of_nonneg hB_nonneg
+          rw [hB_cast]
+          push_cast
+          have h1 : (N:ℝ) * I.b ≤ (⌈(N:ℝ) * I.b⌉ : ℝ) := Int.le_ceil _
+          have h2 : (⌊(N:ℝ) * I.a⌋ : ℝ) ≤ (N:ℝ) * I.a := Int.floor_le _
+          nlinarith
+        · have h_lt : (⌈(N:ℝ) * I.b⌉ - 1) < ⌊(N:ℝ) * I.a⌋ + 1 := not_le.mp hle'
+          have h_int : (⌈(N:ℝ) * I.b⌉ : ℝ) - (⌊(N:ℝ) * I.a⌋ : ℝ) - 1 ≤ 0 := by
+            have : ⌈(N:ℝ) * I.b⌉ - ⌊(N:ℝ) * I.a⌋ - 1 ≤ 0 := by omega
+            exact_mod_cast this
+          have h1 : (N:ℝ) * I.b ≤ (⌈(N:ℝ) * I.b⌉ : ℝ) := Int.le_ceil _
+          have h2 : (⌊(N:ℝ) * I.a⌋ : ℝ) ≤ (N:ℝ) * I.a := Int.floor_le _
+          have h_nonpos : (N:ℝ) * (I.b - I.a) - 1 ≤ 0 := by linarith
+          have h_zero : (0 : ℝ) ≤ (B.card : ℝ) := Nat.cast_nonneg _
+          linarith
+      have h_card_real : (N:ℝ) * |I|ₗ - 1 ≤ (Nat.card ↥(I.toSet ∩ Set.range f) : ℝ) :=
+        le_trans hB_bound (Nat.cast_le.mpr h_le_card)
+      calc |I|ₗ - (N:ℝ)⁻¹
+          = (N:ℝ)⁻¹ * ((N:ℝ) * |I|ₗ - 1) := by field_simp
+        _ ≤ (N:ℝ)⁻¹ * (Nat.card ↥(I.toSet ∩ Set.range f) : ℝ) := by gcongr
+  have h_inv : Filter.atTop.Tendsto (fun N : ℕ ↦ (N : ℝ)⁻¹) (nhds 0) :=
+    tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop
+  have h_tend_low : Filter.atTop.Tendsto (fun N : ℕ ↦ |I|ₗ - (N : ℝ)⁻¹) (nhds |I|ₗ) := by
+    simpa using tendsto_const_nhds.sub h_inv
+  have h_tend_high : Filter.atTop.Tendsto (fun N : ℕ ↦ |I|ₗ + (N : ℝ)⁻¹) (nhds |I|ₗ) := by
+    simpa using tendsto_const_nhds.add h_inv
+  exact tendsto_of_tendsto_of_tendsto_of_le_of_le' h_tend_low h_tend_high
+    (Filter.eventually_atTop.mpr ⟨1, h_lower⟩)
+    (Filter.eventually_atTop.mpr ⟨1, h_upper⟩)
 
 /-- Lattice points in a box decompose as a product of lattice points in each interval side. -/
 def Box.sample_congr {d:ℕ} (B:Box d) (N:ℕ) :
@@ -1213,6 +1346,281 @@ theorem IsElementary.measure_eq {d:ℕ} {E: Set (EuclideanSpace' d)} (hE: IsElem
   apply Box.measure_uniq hE.partition.choose_spec.1 hT _
   rw [←heq, ←hE.partition.choose_spec.2]
 
+/-- Helper: An empty bounded interval has length 0. -/
+private lemma BoundedInterval.length_eq_zero_of_empty (I : BoundedInterval) (hI : I.toSet = ∅) :
+    |I|ₗ = 0 := by
+  rw [← Box.volume_of_interval I]
+  apply Box.volume_eq_zero_of_empty
+  simp [hI]
+
+/-- Helper: If a nonempty interval is contained in another, its endpoints lie within the outer endpoints. -/
+private lemma BoundedInterval.endpoints_subset {K I : BoundedInterval}
+    (hK : K.toSet.Nonempty) (hsub : K.toSet ⊆ I.toSet) :
+    I.a ≤ K.a ∧ K.b ≤ I.b := by
+  have hKab : K.a ≤ K.b := K.nonempty_implies_le hK
+  constructor
+  · by_contra! hlt
+    rcases eq_or_lt_of_le hKab with heq | hltK
+    · obtain ⟨x, hx⟩ := hK
+      have hxK : x ∈ Set.Icc K.a K.b := by
+        simpa [BoundedInterval.set_Icc] using
+          (BoundedInterval.subset_iff K (Icc K.a K.b)).mp (BoundedInterval.subset_Icc K) hx
+      have hxI : x ∈ Set.Icc I.a I.b := by
+        simpa [BoundedInterval.set_Icc] using
+          (BoundedInterval.subset_iff I (Icc I.a I.b)).mp (BoundedInterval.subset_Icc I) (hsub hx)
+      linarith [hxK.1, hxK.2, hxI.1]
+    · set x := (K.a + min K.b I.a) / 2 with hx_def
+      have h_min : K.a < min K.b I.a := lt_min hltK hlt
+      have hxK : x ∈ K.toSet := by
+        apply (BoundedInterval.subset_iff (Ioo K.a K.b) K).mp (BoundedInterval.Ioo_subset K)
+        rw [BoundedInterval.set_Ioo, Set.mem_Ioo]
+        have h1 : K.a < x := by linarith [hx_def, h_min]
+        have h2 : x < K.b := by linarith [hx_def, min_le_left K.b I.a, h_min]
+        exact ⟨h1, h2⟩
+      have hxI : x ∈ Set.Icc I.a I.b := by
+        simpa [BoundedInterval.set_Icc] using
+          (BoundedInterval.subset_iff I (Icc I.a I.b)).mp (BoundedInterval.subset_Icc I) (hsub hxK)
+      linarith [hx_def, min_le_right K.b I.a, hxI.1, hlt]
+  · by_contra! hlt
+    rcases eq_or_lt_of_le hKab with heq | hltK
+    · obtain ⟨x, hx⟩ := hK
+      have hxK : x ∈ Set.Icc K.a K.b := by
+        simpa [BoundedInterval.set_Icc] using
+          (BoundedInterval.subset_iff K (Icc K.a K.b)).mp (BoundedInterval.subset_Icc K) hx
+      have hxI : x ∈ Set.Icc I.a I.b := by
+        simpa [BoundedInterval.set_Icc] using
+          (BoundedInterval.subset_iff I (Icc I.a I.b)).mp (BoundedInterval.subset_Icc I) (hsub hx)
+      linarith [hxK.1, hxK.2, hxI.2]
+    · set x := (max K.a I.b + K.b) / 2 with hx_def
+      have h_max : max K.a I.b < K.b := max_lt hltK hlt
+      have hxK : x ∈ K.toSet := by
+        apply (BoundedInterval.subset_iff (Ioo K.a K.b) K).mp (BoundedInterval.Ioo_subset K)
+        rw [BoundedInterval.set_Ioo, Set.mem_Ioo]
+        have h1 : K.a < x := by linarith [hx_def, le_max_left K.a I.b, h_max]
+        have h2 : x < K.b := by linarith [hx_def, h_max]
+        exact ⟨h1, h2⟩
+      have hxI : x ∈ Set.Icc I.a I.b := by
+        simpa [BoundedInterval.set_Icc] using
+          (BoundedInterval.subset_iff I (Icc I.a I.b)).mp (BoundedInterval.subset_Icc I) (hsub hxK)
+      linarith [hx_def, le_max_right K.a I.b, hxI.2, hlt]
+
+/-- Helper: Strong induction step for interval length additivity over nonempty pairwise disjoint partitions. -/
+private lemma BoundedInterval.length_eq_sum_of_nonempty_partition :
+    ∀ (n : ℕ) (I : BoundedInterval) (U : Finset BoundedInterval),
+      U.card = n →
+      (∀ K ∈ U, K.toSet.Nonempty) →
+      (U : Set BoundedInterval).PairwiseDisjoint BoundedInterval.toSet →
+      (I : Set ℝ) = ⋃ K ∈ U, (K : Set ℝ) →
+      |I|ₗ = ∑ K ∈ U, |K|ₗ := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    intro I U hcard hne hdisj heq
+    rcases U.eq_empty_or_nonempty with rfl | hUne
+    · have hI_empty : I.toSet = ∅ := by simpa using heq
+      rw [BoundedInterval.length_eq_zero_of_empty I hI_empty, Finset.sum_empty]
+    · obtain ⟨K₁, hK₁⟩ := hUne
+      obtain ⟨x₁, hx₁⟩ := hne K₁ hK₁
+      have hI_ne : I.toSet.Nonempty := ⟨x₁, by rw [heq]; exact Set.mem_biUnion hK₁ hx₁⟩
+      have hI_le : I.a ≤ I.b := I.nonempty_implies_le hI_ne
+      rcases eq_or_lt_of_le hI_le with hI_eq | hI_lt
+      · have hI_len : |I|ₗ = 0 := by simp [BoundedInterval.length, hI_eq]
+        have hU_len : ∀ K ∈ U, |K|ₗ = 0 := by
+          intro K hK
+          have hsub : K.toSet ⊆ I.toSet := by
+            rw [heq]; exact Set.subset_biUnion_of_mem hK
+          have hK_eq_Icc : K.toSet = (Icc I.a I.a).toSet := by
+            ext x
+            constructor
+            · intro hx
+              have hxI : x ∈ Set.Icc I.a I.b := by
+                simpa [BoundedInterval.set_Icc] using
+                  (BoundedInterval.subset_iff I (Icc I.a I.b)).mp (BoundedInterval.subset_Icc I) (hsub hx)
+              rw [BoundedInterval.set_Icc, Set.mem_Icc]
+              exact ⟨hxI.1, by linarith [hxI.2, hI_eq]⟩
+            · intro hx
+              rw [BoundedInterval.set_Icc, Set.mem_Icc] at hx
+              have hx_eq : x = I.a := le_antisymm hx.2 hx.1
+              obtain ⟨y, hy⟩ := hne K hK
+              have hyI : y ∈ Set.Icc I.a I.b := by
+                simpa [BoundedInterval.set_Icc] using
+                  (BoundedInterval.subset_iff I (Icc I.a I.b)).mp (BoundedInterval.subset_Icc I) (hsub hy)
+              have hy_eq : y = I.a := by linarith [hyI.1, hyI.2, hI_eq]
+              rwa [hx_eq, ← hy_eq]
+          have hIcc_ne : (Icc I.a I.a).toSet.Nonempty := ⟨I.a, by simp [BoundedInterval.set_Icc]⟩
+          have hK_eq : K = Icc I.a I.a :=
+            BoundedInterval.toSet_injective_of_nonempty (hne K hK) hIcc_ne hK_eq_Icc
+          simp [hK_eq, BoundedInterval.length]
+        rw [hI_len, Finset.sum_eq_zero hU_len]
+      · have h_end : ∀ K ∈ U, I.a ≤ K.a ∧ K.b ≤ I.b := by
+          intro K hK
+          refine BoundedInterval.endpoints_subset (hne K hK) ?_
+          rw [heq]; exact Set.subset_biUnion_of_mem hK
+        have hexists : ∃ K₀ ∈ U, K₀.b = I.b ∧ K₀.uclosed = I.uclosed := by
+          by_cases hIu : I.uclosed = true
+          · have hIb_mem : I.b ∈ I.toSet := by
+              rw [BoundedInterval.mem_iff', hIu]
+              cases hIl : I.lclosed <;> simp [hI_lt.le, hI_lt]
+            rw [heq] at hIb_mem
+            simp only [Set.mem_iUnion, exists_prop] at hIb_mem
+            obtain ⟨K₀, hK₀, hIb_K₀⟩ := hIb_mem
+            have hK₀_end := h_end K₀ hK₀
+            have hIb_le : I.b ≤ K₀.b := by
+              have hK₀_sub := (BoundedInterval.subset_iff K₀ (Icc K₀.a K₀.b)).mp
+                (BoundedInterval.subset_Icc K₀) hIb_K₀
+              simpa [BoundedInterval.set_Icc] using hK₀_sub.2
+            have hK₀_b : K₀.b = I.b := le_antisymm hK₀_end.2 hIb_le
+            have hK₀_u : K₀.uclosed = true := by
+              rw [BoundedInterval.mem_iff'] at hIb_K₀
+              by_contra hfalse
+              simp [hfalse, hK₀_b] at hIb_K₀
+            exact ⟨K₀, hK₀, hK₀_b, by rw [hIu, hK₀_u]⟩
+          · have hIu_false : I.uclosed = false := Bool.eq_false_iff.mpr hIu
+            have hex_b : ∃ K₀ ∈ U, K₀.b = I.b := by
+              by_contra! hlt
+              have hUne' : U.Nonempty := ⟨K₁, hK₁⟩
+              let M := U.sup' hUne' BoundedInterval.b
+              have hM_lt : M < I.b :=
+                (Finset.sup'_lt_iff hUne').mpr (fun K hK ↦ lt_of_le_of_ne (h_end K hK).2 (hlt K hK))
+              set x := (max I.a M + I.b) / 2 with hx_def
+              have hmax_lt : max I.a M < I.b := max_lt hI_lt hM_lt
+              have hxI : x ∈ I.toSet := by
+                apply (BoundedInterval.subset_iff (Ioo I.a I.b) I).mp (BoundedInterval.Ioo_subset I)
+                rw [BoundedInterval.set_Ioo, Set.mem_Ioo]
+                exact ⟨by linarith [hx_def, le_max_left I.a M, hmax_lt], by linarith [hx_def, hmax_lt]⟩
+              rw [heq] at hxI
+              simp only [Set.mem_iUnion, exists_prop] at hxI
+              obtain ⟨K, hK, hxK⟩ := hxI
+              have hx_le : x ≤ K.b := by
+                have hxK' := (BoundedInterval.subset_iff K (Icc K.a K.b)).mp
+                  (BoundedInterval.subset_Icc K) hxK
+                simpa [BoundedInterval.set_Icc] using hxK'.2
+              have hK_le_M : K.b ≤ M := Finset.le_sup' BoundedInterval.b hK
+              linarith [hx_def, le_max_right I.a M, hmax_lt, hx_le, hK_le_M]
+            obtain ⟨K₀, hK₀, hK₀_b⟩ := hex_b
+            have hK₀_u : K₀.uclosed = false := by
+              by_contra htrue
+              have hK₀_utrue : K₀.uclosed = true := Bool.eq_true_of_not_eq_false htrue
+              have hK₀_ab : K₀.a ≤ K₀.b := K₀.nonempty_implies_le (hne K₀ hK₀)
+              have hIb_K₀ : I.b ∈ K₀.toSet := by
+                rw [BoundedInterval.mem_iff', hK₀_utrue, hK₀_b]
+                cases hKl : K₀.lclosed
+                · simp
+                  by_contra hge
+                  have hK₀_eq : K₀.a = K₀.b := by linarith
+                  obtain ⟨y, hy⟩ := hne K₀ hK₀
+                  rw [BoundedInterval.mem_iff', hKl, hK₀_utrue, hK₀_eq] at hy
+                  simp at hy
+                  linarith [hy.1, hy.2]
+                · simp; linarith
+              have hIb_I : I.b ∈ I.toSet := by
+                rw [heq]; exact Set.mem_biUnion hK₀ hIb_K₀
+              rw [BoundedInterval.mem_iff', hIu_false] at hIb_I
+              simp at hIb_I
+            exact ⟨K₀, hK₀, hK₀_b, by rw [hIu_false, hK₀_u]⟩
+        obtain ⟨K₀, hK₀, hK₀_b, hK₀_u⟩ := hexists
+        have hK₀_end := h_end K₀ hK₀
+        have hIa_le : I.a ≤ K₀.a := hK₀_end.1
+        have hK₀_ab : K₀.a ≤ K₀.b := K₀.nonempty_implies_le (hne K₀ hK₀)
+        have hKa_le : K₀.a ≤ I.b := hK₀_b ▸ hK₀_ab
+        have h_strict_r : K₀.lclosed = false → K₀.a < I.b := by
+          intro hKl
+          refine lt_of_le_of_ne hKa_le (fun h_eq ↦ ?_)
+          obtain ⟨y, hy⟩ := hne K₀ hK₀
+          rw [BoundedInterval.mem_iff', hKl, hK₀_b, h_eq] at hy
+          simp only [Bool.false_eq_true, reduceIte] at hy
+          cases hKu : K₀.uclosed <;> simp [hKu] at hy <;> linarith [hy.1, hy.2]
+        let I' := BoundedInterval.mk' I.a K₀.a I.lclosed (!K₀.lclosed)
+        have hI'_eq_sdiff : I'.toSet = I.toSet \ K₀.toSet := by
+          ext x
+          simp only [Set.mem_sdiff, BoundedInterval.mem_iff', I', BoundedInterval.mk'_a,
+            BoundedInterval.mk'_b, BoundedInterval.mk'_lclosed, BoundedInterval.mk'_uclosed,
+            hK₀_b, hK₀_u]
+          have h_ucond : (if !K₀.lclosed = true then x ≤ K₀.a else x < K₀.a) →
+              (if I.uclosed = true then x ≤ I.b else x < I.b) := by
+            intro hx
+            have hx_lt_Ib : x < I.b := by
+              cases hKl : K₀.lclosed
+              · simp [hKl] at hx
+                exact lt_of_le_of_lt hx (h_strict_r hKl)
+              · simp [hKl] at hx
+                exact lt_of_lt_of_le hx hKa_le
+            cases I.uclosed <;> simp [hx_lt_Ib, hx_lt_Ib.le]
+          have h_not_k : (if !K₀.lclosed = true then x ≤ K₀.a else x < K₀.a) ↔
+              ¬ (if K₀.lclosed = true then K₀.a ≤ x else K₀.a < x) := by
+            cases K₀.lclosed <;> simp [not_lt, not_le]
+          constructor
+          · rintro ⟨hxL, hxR⟩
+            refine ⟨⟨hxL, h_ucond hxR⟩, ?_⟩
+            intro ⟨hxKL, _⟩
+            exact (h_not_k.mp hxR) hxKL
+          · rintro ⟨⟨hxL, hxU⟩, hx_notK⟩
+            refine ⟨hxL, h_not_k.mpr ?_⟩
+            intro hxKL
+            exact hx_notK ⟨hxKL, hxU⟩
+        have hI'_union : (I' : Set ℝ) = ⋃ K ∈ U.erase K₀, (K : Set ℝ) := by
+          rw [hI'_eq_sdiff, heq]
+          ext x
+          simp only [Set.mem_sdiff, Set.mem_iUnion, Finset.mem_erase, exists_prop]
+          constructor
+          · rintro ⟨⟨K, hK, hxK⟩, hxK₀⟩
+            refine ⟨K, ⟨?_, hK⟩, hxK⟩
+            intro h_eq
+            subst h_eq
+            exact hxK₀ hxK
+          · rintro ⟨K, ⟨hne_K, hK⟩, hxK⟩
+            refine ⟨⟨K, hK, hxK⟩, ?_⟩
+            intro hxK₀
+            exact Set.disjoint_left.mp (hdisj hK hK₀ hne_K) hxK hxK₀
+        have hcard_lt : (U.erase K₀).card < n := by
+          rw [← hcard]
+          exact Finset.card_erase_lt_of_mem hK₀
+        have hI'_len : |I'|ₗ = ∑ K ∈ U.erase K₀, |K|ₗ :=
+          ih (U.erase K₀).card hcard_lt I' (U.erase K₀) rfl
+            (fun K hK ↦ hne K (Finset.mem_of_mem_erase hK))
+            (hdisj.subset (Finset.erase_subset K₀ U))
+            hI'_union
+        have hI_len : |I|ₗ = I.b - I.a := max_eq_left (sub_nonneg.mpr hI_lt.le)
+        have hI'_len_val : |I'|ₗ = K₀.a - I.a := by
+          simp [I', BoundedInterval.length, max_eq_left (sub_nonneg.mpr hIa_le)]
+        have hK₀_len_val : |K₀|ₗ = I.b - K₀.a := by
+          simp [BoundedInterval.length, hK₀_b, max_eq_left (sub_nonneg.mpr hKa_le)]
+        calc |I|ₗ = I.b - I.a := hI_len
+          _ = (K₀.a - I.a) + (I.b - K₀.a) := by ring
+          _ = |I'|ₗ + |K₀|ₗ := by rw [hI'_len_val, hK₀_len_val]
+          _ = |K₀|ₗ + ∑ K ∈ U.erase K₀, |K|ₗ := by rw [hI'_len]; ring
+          _ = ∑ K ∈ U, |K|ₗ := Finset.add_sum_erase U (fun K ↦ |K|ₗ) hK₀
+
+/-- The length of a bounded interval equals the sum of lengths of any finite pairwise disjoint partition. -/
+private lemma BoundedInterval.length_eq_sum_of_partition (I : BoundedInterval) (U : Finset BoundedInterval)
+    (hU : (U : Set BoundedInterval).PairwiseDisjoint BoundedInterval.toSet)
+    (heq : (I : Set ℝ) = ⋃ K ∈ U, (K : Set ℝ)) :
+    |I|ₗ = ∑ K ∈ U, |K|ₗ := by
+  classical
+  let U' := U.filter (fun K ↦ K.toSet.Nonempty)
+  have hU'_union : (I : Set ℝ) = ⋃ K ∈ U', (K : Set ℝ) := by
+    rw [heq]
+    ext x
+    simp only [Set.mem_iUnion, Finset.mem_filter, U', exists_prop]
+    constructor
+    · rintro ⟨K, hK, hx⟩
+      exact ⟨K, ⟨hK, ⟨x, hx⟩⟩, hx⟩
+    · rintro ⟨K, ⟨hK, _⟩, hx⟩
+      exact ⟨K, hK, hx⟩
+  have hU'_sum : ∑ K ∈ U, |K|ₗ = ∑ K ∈ U', |K|ₗ := by
+    rw [← Finset.sum_filter_add_sum_filter_not U (fun K ↦ K.toSet.Nonempty)]
+    have hzero : ∑ K ∈ U.filter (fun K ↦ ¬ K.toSet.Nonempty), |K|ₗ = 0 := by
+      apply Finset.sum_eq_zero
+      intro K hK
+      simp only [Finset.mem_filter] at hK
+      exact BoundedInterval.length_eq_zero_of_empty K (Set.not_nonempty_iff_eq_empty.mp hK.2)
+    rw [hzero, add_zero]
+  rw [hU'_sum]
+  exact BoundedInterval.length_eq_sum_of_nonempty_partition U'.card I U' rfl
+    (fun K hK ↦ (Finset.mem_filter.mp hK).2)
+    (hU.subset (Finset.filter_subset _ U))
+    hU'_union
+
 /-- Exercise 1.1.2: give an alternate proof of this proposition by showing that
 the two partitions {lean}`T₁`, {lean}`T₂` admit a mutual refinement into boxes arising from
 taking Cartesian products of elements from finite collections of disjoint intervals. -/
@@ -1221,7 +1629,147 @@ theorem Box.measure_uniq' {d:ℕ} {T₁ T₂: Finset (Box d)}
  (hT₂: (T₂ : Set (Box d)).PairwiseDisjoint Box.toSet)
  (heq: ⋃ B ∈ T₁, B.toSet = ⋃ B ∈ T₂, B.toSet) :
  ∑ B ∈ T₁, |B|ᵥ = ∑ B ∈ T₂, |B|ᵥ := by
- sorry
+  -- [Exercise solution]
+  classical
+  let S : Finset (Box d) := T₁ ∪ T₂
+  choose T_part hT_disj hT_part using BoundedInterval.partition
+  let J : Fin d → Finset BoundedInterval :=
+    fun i ↦ T_part (S.image (fun B ↦ B.side i))
+  have hJdisj (i : Fin d) : (J i : Set BoundedInterval).PairwiseDisjoint BoundedInterval.toSet :=
+    hT_disj (S.image (fun B ↦ B.side i))
+  have hJpart (i : Fin d) {B : Box d} (hB : B ∈ S) :
+      ∃ U : Set (J i), (B.side i : Set ℝ) = ⋃ K ∈ U, (K.val : Set ℝ) := by
+    apply hT_part (S.image (fun B ↦ B.side i)) (B.side i)
+    exact Finset.mem_image.mpr ⟨B, hB, rfl⟩
+  let V : Fin d → Box d → Finset BoundedInterval :=
+    fun i B ↦ (J i).filter (fun K ↦ (K : Set ℝ) ⊆ (B.side i : Set ℝ))
+  have hV_eq {B : Box d} (hB : B ∈ S) (i : Fin d) :
+      (B.side i : Set ℝ) = ⋃ K ∈ V i B, (K : Set ℝ) := by
+    obtain ⟨U, hU⟩ := hJpart i hB
+    ext x
+    simp only [Set.mem_iUnion, Finset.mem_filter, V, exists_prop]
+    constructor
+    · intro hx
+      rw [hU, Set.mem_iUnion₂] at hx
+      obtain ⟨K, hKU, hxK⟩ := hx
+      refine ⟨K.val, ⟨K.property, ?_⟩, hxK⟩
+      rw [hU]
+      exact Set.subset_biUnion_of_mem (u := fun K' : J i ↦ (K'.val : Set ℝ)) hKU
+    · rintro ⟨K, ⟨_, hsub⟩, hxK⟩
+      exact hsub hxK
+  let R : Finset (Box d) := (Fintype.piFinset J).image (fun f ↦ ⟨f⟩)
+  let R_pos : Finset (Box d) := R.filter (fun C ↦ C.toSet.Nonempty)
+  let R_B : Box d → Finset (Box d) := fun B ↦ R_pos.filter (fun C ↦ C.toSet ⊆ B.toSet)
+  have hBox_vol {B : Box d} (hB : B ∈ S) : |B|ᵥ = ∑ C ∈ R_B B, |C|ᵥ := by
+    have hside_len (i : Fin d) : |B.side i|ₗ = ∑ K ∈ V i B, |K|ₗ :=
+      BoundedInterval.length_eq_sum_of_partition (B.side i) (V i B)
+        ((hJdisj i).subset (Finset.filter_subset _ (J i))) (hV_eq hB i)
+    let R_B_all : Finset (Box d) := (Fintype.piFinset (fun i ↦ V i B)).image (fun f ↦ ⟨f⟩)
+    have h_inj : Function.Injective (fun f : (i : Fin d) → BoundedInterval ↦ (⟨f⟩ : Box d)) := by
+      intro f₁ f₂ hf
+      exact congrArg Box.side hf
+    have h_prod_sum : |B|ᵥ = ∑ C ∈ R_B_all, |C|ᵥ := by
+      have h_pi_sum :
+          ∏ i : Fin d, ∑ K ∈ V i B, |K|ₗ =
+            ∑ f ∈ Fintype.piFinset (fun i ↦ V i B), ∏ i : Fin d, |f i|ₗ := by
+        rw [Finset.prod_sum Finset.univ (fun i ↦ V i B) (fun _ K ↦ |K|ₗ)]
+        refine Finset.sum_bij (fun p _ i ↦ p i (Finset.mem_univ i)) ?_ ?_ ?_ ?_
+        · intro p hp
+          rw [Fintype.mem_piFinset]
+          intro i
+          exact Finset.mem_pi.mp hp i (Finset.mem_univ i)
+        · intro p₁ _ p₂ _ h
+          ext i hi
+          exact congrFun h i
+        · intro f hf
+          refine ⟨fun i _ ↦ f i, Finset.mem_pi.mpr (fun i _ ↦ Fintype.mem_piFinset.mp hf i), rfl⟩
+        · intro p _
+          exact Finset.prod_attach (Finset.univ : Finset (Fin d)) (fun i ↦ |p i (Finset.mem_univ i)|ₗ)
+      calc |B|ᵥ = ∏ i : Fin d, |B.side i|ₗ := rfl
+        _ = ∏ i : Fin d, ∑ K ∈ V i B, |K|ₗ := Finset.prod_congr rfl (fun i _ ↦ hside_len i)
+        _ = ∑ f ∈ Fintype.piFinset (fun i ↦ V i B), ∏ i : Fin d, |f i|ₗ := h_pi_sum
+        _ = ∑ C ∈ R_B_all, |C|ᵥ := by
+            rw [Finset.sum_image (fun f _ g _ hfg ↦ h_inj hfg)]
+    have hR_B_eq : R_B B = R_B_all.filter (fun C ↦ C.toSet.Nonempty) := by
+      ext C
+      simp only [Finset.mem_filter, R_B, R_pos, R, R_B_all, Finset.mem_image, Fintype.mem_piFinset, V]
+      constructor
+      · rintro ⟨⟨⟨f, hfJ, rfl⟩, hCne⟩, hCsub⟩
+        refine ⟨⟨f, fun i ↦ ⟨hfJ i, ?_⟩, rfl⟩, hCne⟩
+        intro y hy
+        obtain ⟨x₀, hx₀⟩ := hCne
+        let g : EuclideanSpace' d := .toLp 2 (fun j ↦ if j = i then y else x₀ j)
+        have hgC : g ∈ (⟨f⟩ : Box d).toSet := by
+          intro j
+          by_cases hj : j = i
+          · subst hj; simpa [g] using hy
+          · simpa [g, hj] using hx₀ j
+        have hgB := hCsub hgC i
+        simpa [g] using hgB
+      · rintro ⟨⟨f, hfV, rfl⟩, hCne⟩
+        refine ⟨⟨⟨f, fun i ↦ (hfV i).1, rfl⟩, hCne⟩, ?_⟩
+        intro x hx i
+        exact (hfV i).2 (hx i)
+    rw [h_prod_sum, hR_B_eq, ← Finset.sum_filter_add_sum_filter_not R_B_all (fun C ↦ C.toSet.Nonempty)]
+    have hzero : ∑ C ∈ R_B_all.filter (fun C ↦ ¬ C.toSet.Nonempty), |C|ᵥ = 0 := by
+      apply Finset.sum_eq_zero
+      intro C hC
+      simp only [Finset.mem_filter] at hC
+      exact Box.volume_eq_zero_of_empty C (Set.not_nonempty_iff_eq_empty.mp hC.2)
+    rw [hzero, add_zero]
+  have hsum_eq (T : Finset (Box d)) (hT_sub : T ⊆ S)
+      (hT_disj : (T : Set (Box d)).PairwiseDisjoint Box.toSet) :
+      ∑ B ∈ T, |B|ᵥ = ∑ C ∈ T.biUnion R_B, |C|ᵥ := by
+    have hdisj_RB : (T : Set (Box d)).PairwiseDisjoint R_B := by
+      intro B₁ hB₁ B₂ hB₂ hne
+      change Disjoint (R_B B₁) (R_B B₂)
+      rw [Finset.disjoint_left]
+      intro C hC₁ hC₂
+      have hC_ne : C.toSet.Nonempty := (Finset.mem_filter.mp (Finset.mem_filter.mp hC₁).1).2
+      have hsub₁ : C.toSet ⊆ B₁.toSet := (Finset.mem_filter.mp hC₁).2
+      have hsub₂ : C.toSet ⊆ B₂.toSet := (Finset.mem_filter.mp hC₂).2
+      obtain ⟨x, hx⟩ := hC_ne
+      exact Set.disjoint_left.mp (hT_disj hB₁ hB₂ hne) (hsub₁ hx) (hsub₂ hx)
+    calc ∑ B ∈ T, |B|ᵥ
+        = ∑ B ∈ T, ∑ C ∈ R_B B, |C|ᵥ := Finset.sum_congr rfl (fun B hB ↦ hBox_vol (hT_sub hB))
+      _ = ∑ C ∈ T.biUnion R_B, |C|ᵥ := (Finset.sum_biUnion hdisj_RB).symm
+  have h_biUnion_eq : T₁.biUnion R_B = T₂.biUnion R_B := by
+    have h_one_way : ∀ (U₁ U₂ : Finset (Box d)), U₁ ⊆ S → U₂ ⊆ S →
+        (⋃ B ∈ U₁, B.toSet = ⋃ B ∈ U₂, B.toSet) →
+        U₁.biUnion R_B ⊆ U₂.biUnion R_B := by
+      intro U₁ U₂ _ hU₂ hUeq C hC
+      rw [Finset.mem_biUnion] at hC ⊢
+      obtain ⟨B₁, hB₁, hC₁⟩ := hC
+      have hC_pos : C ∈ R_pos := (Finset.mem_filter.mp hC₁).1
+      have hC_sub₁ : C.toSet ⊆ B₁.toSet := (Finset.mem_filter.mp hC₁).2
+      have hC_ne : C.toSet.Nonempty := (Finset.mem_filter.mp hC_pos).2
+      obtain ⟨x, hx⟩ := hC_ne
+      have hx_U₂ : x ∈ ⋃ B ∈ U₂, B.toSet := by
+        rw [← hUeq]
+        exact Set.mem_biUnion hB₁ (hC_sub₁ hx)
+      rw [Set.mem_iUnion₂] at hx_U₂
+      obtain ⟨B₂, hB₂, hxB₂⟩ := hx_U₂
+      refine ⟨B₂, hB₂, Finset.mem_filter.mpr ⟨hC_pos, ?_⟩⟩
+      obtain ⟨f, hfJ, rfl⟩ := Finset.mem_image.mp (Finset.mem_filter.mp hC_pos).1
+      intro y hy i
+      have hx_V : x i ∈ ⋃ K ∈ V i B₂, (K : Set ℝ) := by
+        rw [← hV_eq (hU₂ hB₂) i]
+        exact hxB₂ i
+      rw [Set.mem_iUnion₂] at hx_V
+      obtain ⟨K, hKV, hxK⟩ := hx_V
+      have hKJ : K ∈ J i := (Finset.mem_filter.mp hKV).1
+      have hfK : f i = K := by
+        by_contra hne_fK
+        exact Set.disjoint_left.mp (hJdisj i ((Fintype.mem_piFinset.mp hfJ) i) hKJ hne_fK) (hx i) hxK
+      have hyi : y i ∈ (f i : Set ℝ) := hy i
+      rw [hfK] at hyi
+      exact (Finset.mem_filter.mp hKV).2 hyi
+    exact Finset.Subset.antisymm
+      (h_one_way T₁ T₂ Finset.subset_union_left Finset.subset_union_right heq)
+      (h_one_way T₂ T₁ Finset.subset_union_right Finset.subset_union_left heq.symm)
+  rw [hsum_eq T₁ Finset.subset_union_left hT₁,
+      hsum_eq T₂ Finset.subset_union_right hT₂,
+      h_biUnion_eq]
 
 /-- Example: the measure of (1,2) ∪ \[3,6\] is 1 + 3 = 4. -/
 example :
@@ -1834,7 +2382,667 @@ theorem IsElementary.measure_uniq {d:ℕ} {m': (E: Set (EuclideanSpace' d)) → 
   (hadd: ∀ E F: Set (EuclideanSpace' d), ∀ (hE: IsElementary E) (hF: IsElementary F),
    Disjoint E F → m' (E ∪ F) (hE.union hF) = m' E hE + m' F hF)
   (htrans: ∀ E: Set (EuclideanSpace' d), ∀ (hE: IsElementary E) (x: EuclideanSpace' d), m' (E + {x}) (hE.translate x) = m' E hE) : ∃ c, c ≥ 0 ∧ ∀ E: Set (EuclideanSpace' d), ∀ hE: IsElementary E, m' E hE = c * hE.measure := by
-    sorry
+  -- [Exercise solution]
+  classical
+  let unit_cube : Box d := { side := fun _ ↦ BoundedInterval.Ioc 0 1 }
+  let c : ℝ := m' unit_cube.toSet (IsElementary.box unit_cube)
+  refine ⟨c, hnonneg unit_cube.toSet (IsElementary.box unit_cube), ?_⟩
+  have hm_congr {E F : Set (EuclideanSpace' d)} (hEF : E = F)
+      (hE : IsElementary E) (hF : IsElementary F) : m' E hE = m' F hF := by
+    subst hEF
+    rfl
+  have hm_empty : m' ∅ (IsElementary.empty d) = 0 := by
+    have h := hadd ∅ ∅ (IsElementary.empty d) (IsElementary.empty d) disjoint_bot_left
+    have h' : m' (∅ ∪ ∅) ((IsElementary.empty d).union (IsElementary.empty d)) =
+        m' ∅ (IsElementary.empty d) :=
+      hm_congr (Set.union_empty ∅) _ _
+    linarith
+  have hm_mono {E F : Set (EuclideanSpace' d)} (hsub : E ⊆ F)
+      (hE : IsElementary E) (hF : IsElementary F) : m' E hE ≤ m' F hF := by
+    have hFE : F = E ∪ (F \ E) := (Set.union_sdiff_cancel hsub).symm
+    have h_eq := hm_congr hFE hF (hE.union (hF.sdiff hE))
+    rw [h_eq, hadd E (F \ E) hE (hF.sdiff hE) disjoint_sdiff_self_right]
+    linarith [hnonneg (F \ E) (hF.sdiff hE)]
+  have hm_union {E F : Set (EuclideanSpace' d)}
+      (hE : IsElementary E) (hF : IsElementary F) :
+      m' (E ∪ F) (hE.union hF) ≤ m' E hE + m' F hF := by
+    have h_eq : E ∪ F = E ∪ (F \ E) := by
+      ext x; simp only [Set.mem_union, Set.mem_sdiff]; tauto
+    rw [hm_congr h_eq _ (hE.union (hF.sdiff hE)),
+        hadd E (F \ E) hE (hF.sdiff hE) disjoint_sdiff_self_right]
+    linarith [hm_mono Set.sdiff_subset (hF.sdiff hE) hF]
+  have hElem_biUnion {ι : Type} (S : Finset ι) (f : ι → Set (EuclideanSpace' d))
+      (hf : ∀ i, IsElementary (f i)) : IsElementary (⋃ i ∈ S, f i) := by
+    induction S using Finset.induction_on with
+    | empty =>
+      simpa using IsElementary.empty d
+    | insert a S' ha ih =>
+      simpa [Set.biUnion_insert] using (hf a).union ih
+  have hm_finset_disj {ι : Type} (S : Finset ι) (f : ι → Set (EuclideanSpace' d))
+      (hf : ∀ i, IsElementary (f i)) (hdisj : (S : Set ι).PairwiseDisjoint f) :
+      m' (⋃ i ∈ S, f i) (hElem_biUnion S f hf) = ∑ i ∈ S, m' (f i) (hf i) := by
+    induction S using Finset.induction_on with
+    | empty =>
+      rw [Finset.sum_empty]
+      exact (hm_congr (by simp) _ (IsElementary.empty d)).trans hm_empty
+    | insert a S' ha ih =>
+      have hdisj' : (S' : Set ι).PairwiseDisjoint f := by
+        intro i hi j hj hij
+        exact hdisj (Finset.mem_insert_of_mem hi) (Finset.mem_insert_of_mem hj) hij
+      have h_split : ⋃ i ∈ insert a S', f i = f a ∪ ⋃ i ∈ S', f i := by
+        ext x; simp [Set.mem_iUnion, Set.mem_union, Finset.mem_insert]
+      have h_disj_a : Disjoint (f a) (⋃ i ∈ S', f i) := by
+        rw [Set.disjoint_iUnion₂_right]
+        intro i hi
+        have hne : a ≠ i := fun h ↦ ha (h ▸ hi)
+        exact hdisj (Finset.mem_insert_self a S') (Finset.mem_insert_of_mem hi) hne
+      have h_ih := ih hdisj'
+      have h_el_all : IsElementary (⋃ i ∈ insert a S', f i) := hElem_biUnion (insert a S') f hf
+      have h_el_rest : IsElementary (⋃ i ∈ S', f i) := hElem_biUnion S' f hf
+      rw [hm_congr h_split h_el_all ((hf a).union h_el_rest),
+          hadd (f a) (⋃ i ∈ S', f i) (hf a) h_el_rest h_disj_a, h_ih, Finset.sum_insert ha]
+  have hm_finset_subadd {ι : Type} (S : Finset ι) (f : ι → Set (EuclideanSpace' d))
+      (hf : ∀ i, IsElementary (f i)) :
+      m' (⋃ i ∈ S, f i) (hElem_biUnion S f hf) ≤ ∑ i ∈ S, m' (f i) (hf i) := by
+    induction S using Finset.induction_on with
+    | empty =>
+      rw [Finset.sum_empty]
+      exact le_of_eq ((hm_congr (by simp) _ (IsElementary.empty d)).trans hm_empty)
+    | insert a S' ha ih =>
+      have h_split : ⋃ i ∈ insert a S', f i = f a ∪ ⋃ i ∈ S', f i := by
+        ext x; simp [Set.mem_iUnion, Set.mem_union, Finset.mem_insert]
+      rw [hm_congr h_split _ ((hf a).union (hElem_biUnion S' f hf))]
+      calc m' (f a ∪ ⋃ i ∈ S', f i) _
+          ≤ m' (f a) (hf a) + m' (⋃ i ∈ S', f i) (hElem_biUnion S' f hf) :=
+            hm_union _ _
+        _ ≤ m' (f a) (hf a) + ∑ i ∈ S', m' (f i) (hf i) := by gcongr
+        _ = ∑ i ∈ insert a S', m' (f i) (hf i) := (Finset.sum_insert ha).symm
+  have hm_singleton {B : Box d} {i₀ : Fin d} {x₀ : ℝ}
+      (hside : B.side i₀ = BoundedInterval.Icc x₀ x₀) :
+      m' B.toSet (IsElementary.box B) = 0 := by
+    have hbound : ∀ N : ℕ, 1 ≤ N →
+        (N : ℝ) * m' B.toSet (IsElementary.box B) ≤
+          m' (Box.toSet ⟨fun i ↦ if i = i₀ then BoundedInterval.Icc x₀ (x₀ + 1) else B.side i⟩)
+             (IsElementary.box _) := by
+      intro N hN
+      have hN_pos : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+      let t : ℕ → EuclideanSpace' d := fun k ↦ .toLp 2 (fun i ↦ if i = i₀ then (k : ℝ) / N else 0)
+      let f : ℕ → Set (EuclideanSpace' d) := fun k ↦ B.toSet + {t k}
+      have hf_el : ∀ k, IsElementary (f k) :=
+        fun k ↦ (IsElementary.box B).translate (t k)
+      have hf_disj : (Finset.range N : Set ℕ).PairwiseDisjoint f := by
+        intro k₁ hk₁ k₂ hk₂ hne
+        change Disjoint (f k₁) (f k₂)
+        rw [Set.disjoint_left]
+        intro y hy₁ hy₂
+        obtain ⟨z₁, hz₁, w₁, hw₁, rfl⟩ := Set.mem_add.mp hy₁
+        obtain ⟨z₂, hz₂, w₂, hw₂, h_eq⟩ := Set.mem_add.mp hy₂
+        rw [Set.mem_singleton_iff.mp hw₁] at h_eq
+        rw [Set.mem_singleton_iff.mp hw₂] at h_eq
+        have hz₁_i₀ : z₁ i₀ = x₀ := by
+          have hmem := hz₁ i₀
+          rw [hside, BoundedInterval.set_Icc, Set.mem_Icc] at hmem
+          linarith [hmem.1, hmem.2]
+        have hz₂_i₀ : z₂ i₀ = x₀ := by
+          have hmem := hz₂ i₀
+          rw [hside, BoundedInterval.set_Icc, Set.mem_Icc] at hmem
+          linarith [hmem.1, hmem.2]
+        have hcoord : (z₂ + t k₂) i₀ = (z₁ + t k₁) i₀ := congrArg (fun v : EuclideanSpace' d ↦ v i₀) h_eq
+        simp only [PiLp.add_apply, t, ite_true, hz₁_i₀, hz₂_i₀] at hcoord
+        have h_div : (k₂ : ℝ) / N = (k₁ : ℝ) / N := by linarith
+        have h_cast : (k₂ : ℝ) = (k₁ : ℝ) := by
+          calc (k₂ : ℝ) = ((k₂ : ℝ) / N) * N := by field_simp
+            _ = ((k₁ : ℝ) / N) * N := by rw [h_div]
+            _ = (k₁ : ℝ) := by field_simp
+        exact hne (Nat.cast_injective h_cast).symm
+      let B' : Box d := ⟨fun i ↦ if i = i₀ then BoundedInterval.Icc x₀ (x₀ + 1) else B.side i⟩
+      have h_sub : (⋃ k ∈ Finset.range N, f k) ⊆ B'.toSet := by
+        intro y hy
+        rw [Set.mem_iUnion₂] at hy
+        obtain ⟨k, hk, hyk⟩ := hy
+        rw [Finset.mem_range] at hk
+        obtain ⟨z, hz, w, hw, rfl⟩ := Set.mem_add.mp hyk
+        rw [Set.mem_singleton_iff.mp hw]
+        intro i
+        by_cases hi : i = i₀
+        · subst hi
+          have hz_i₀ : z i = x₀ := by
+            have hmem := hz i
+            rw [hside, BoundedInterval.set_Icc, Set.mem_Icc] at hmem
+            linarith [hmem.1, hmem.2]
+          simp only [B', ite_true, BoundedInterval.set_Icc, Set.mem_Icc, PiLp.add_apply, t, hz_i₀]
+          have hk_le : (k : ℝ) ≤ N := by exact_mod_cast hk.le
+          constructor
+          · have : 0 ≤ (k : ℝ) / N := by positivity
+            linarith
+          · have : (k : ℝ) / N ≤ 1 := (div_le_one hN_pos).mpr hk_le
+            linarith
+        · simp only [B', hi, ite_false, PiLp.add_apply, t, add_zero]
+          exact hz i
+      have h_sum_eq : ∑ k ∈ Finset.range N, m' (f k) (hf_el k) =
+          (N : ℝ) * m' B.toSet (IsElementary.box B) := by
+        have h_const : ∀ k ∈ Finset.range N, m' (f k) (hf_el k) =
+            m' B.toSet (IsElementary.box B) := by
+          intro k _
+          exact htrans B.toSet (IsElementary.box B) (t k)
+        rw [Finset.sum_congr rfl h_const, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+      calc (N : ℝ) * m' B.toSet (IsElementary.box B)
+          = ∑ k ∈ Finset.range N, m' (f k) (hf_el k) := h_sum_eq.symm
+        _ = m' (⋃ k ∈ Finset.range N, f k) (hElem_biUnion _ _ hf_el) :=
+            (hm_finset_disj (Finset.range N) f hf_el hf_disj).symm
+        _ ≤ m' B'.toSet (IsElementary.box B') := hm_mono h_sub _ _
+    let B' : Box d := ⟨fun i ↦ if i = i₀ then BoundedInterval.Icc x₀ (x₀ + 1) else B.side i⟩
+    by_contra hne
+    have hpos : 0 < m' B.toSet (IsElementary.box B) :=
+      lt_of_le_of_ne (hnonneg B.toSet (IsElementary.box B)) (Ne.symm hne)
+    obtain ⟨N, hN⟩ := exists_nat_gt (max (m' B'.toSet (IsElementary.box B')) 0 / m' B.toSet (IsElementary.box B))
+    have hN1 : 1 ≤ max N 1 := le_max_right N 1
+    have hN_lt : m' B'.toSet (IsElementary.box B') / m' B.toSet (IsElementary.box B) < (max N 1 : ℕ) := by
+      have : max (m' B'.toSet (IsElementary.box B')) 0 / m' B.toSet (IsElementary.box B) < (max N 1 : ℕ) :=
+        lt_of_lt_of_le hN (by exact_mod_cast le_max_left N 1)
+      have hdiv : m' B'.toSet (IsElementary.box B') / m' B.toSet (IsElementary.box B) ≤
+          max (m' B'.toSet (IsElementary.box B')) 0 / m' B.toSet (IsElementary.box B) :=
+        div_le_div_of_nonneg_right (le_max_left _ _) hpos.le
+      exact lt_of_le_of_lt hdiv this
+    have hmul : m' B'.toSet (IsElementary.box B') < ((max N 1 : ℕ) : ℝ) * m' B.toSet (IsElementary.box B) :=
+      (div_lt_iff₀ hpos).mp hN_lt
+    linarith [hbound (max N 1) hN1]
+  have hm_Q : ∀ N : ℕ, 1 ≤ N →
+      m' (Box.toSet ⟨fun _ ↦ BoundedInterval.Ioc 0 ((N : ℝ)⁻¹)⟩) (IsElementary.box _) =
+        c * (N : ℝ)⁻¹ ^ d := by
+    intro N hN
+    have hN_pos : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+    let Q : Box d := ⟨fun _ ↦ BoundedInterval.Ioc 0 ((N : ℝ)⁻¹)⟩
+    let t : ((i : Fin d) → Fin N) → EuclideanSpace' d :=
+      fun k ↦ .toLp 2 (fun i ↦ (k i : ℝ) / N)
+    let f : ((i : Fin d) → Fin N) → Set (EuclideanSpace' d) := fun k ↦ Q.toSet + {t k}
+    have hf_el : ∀ k : (i : Fin d) → Fin N, IsElementary (f k) :=
+      fun k ↦ (IsElementary.box Q).translate (t k)
+    have hf_mem_iff (k : (i : Fin d) → Fin N) (y : EuclideanSpace' d) :
+        y ∈ f k ↔ ∀ i, (k i : ℝ) / N < y i ∧ y i ≤ ((k i : ℕ) + 1 : ℝ) / N := by
+      constructor
+      · intro hy i
+        obtain ⟨z, hz, w, hw, rfl⟩ := Set.mem_add.mp hy
+        rw [Set.mem_singleton_iff.mp hw]
+        have hzi := hz i
+        simp only [Q, BoundedInterval.set_Ioc, Set.mem_Ioc] at hzi
+        simp only [PiLp.add_apply, t]
+        constructor
+        · linarith
+        · have : ((k i : ℕ) + 1 : ℝ) / N = (N : ℝ)⁻¹ + (k i : ℝ) / N := by ring
+          linarith
+      · intro hy
+        refine Set.mem_add.mpr ⟨.toLp 2 (fun i ↦ y i - (k i : ℝ) / N), ?_, t k, rfl, ?_⟩
+        · intro i
+          have hyi := hy i
+          simp only [Q, BoundedInterval.set_Ioc, Set.mem_Ioc]
+          have : ((k i : ℕ) + 1 : ℝ) / N = (N : ℝ)⁻¹ + (k i : ℝ) / N := by ring
+          constructor <;> linarith
+        · apply PiLp.ext; intro i; simp [t]
+    have hf_disj : ((Finset.univ : Finset ((i : Fin d) → Fin N)) : Set _).PairwiseDisjoint f := by
+      intro k₁ _ k₂ _ hne
+      change Disjoint (f k₁) (f k₂)
+      rw [Set.disjoint_left]
+      intro y hy₁ hy₂
+      have hk_eq : k₁ = k₂ := by
+        ext i
+        have h₁ := (hf_mem_iff k₁ y).mp hy₁ i
+        have h₂ := (hf_mem_iff k₂ y).mp hy₂ i
+        have hlt₁ : (k₁ i : ℝ) / N < ((k₂ i : ℕ) + 1 : ℝ) / N := lt_of_lt_of_le h₁.1 h₂.2
+        have hlt₂ : (k₂ i : ℝ) / N < ((k₁ i : ℕ) + 1 : ℝ) / N := lt_of_lt_of_le h₂.1 h₁.2
+        have hlt₁' : (k₁ i : ℝ) < (k₂ i : ℝ) + 1 := by
+          have := mul_lt_mul_of_pos_right hlt₁ hN_pos
+          field_simp at this
+          exact this
+        have hlt₂' : (k₂ i : ℝ) < (k₁ i : ℝ) + 1 := by
+          have := mul_lt_mul_of_pos_right hlt₂ hN_pos
+          field_simp at this
+          exact this
+        have h1 : (k₁ i : ℕ) < (k₂ i : ℕ) + 1 := by exact_mod_cast hlt₁'
+        have h2 : (k₂ i : ℕ) < (k₁ i : ℕ) + 1 := by exact_mod_cast hlt₂'
+        omega
+      exact hne hk_eq
+    have h_union : unit_cube.toSet = ⋃ k ∈ (Finset.univ : Finset ((i : Fin d) → Fin N)), f k := by
+      ext y
+      simp only [Set.mem_iUnion, Finset.mem_univ, exists_true_left]
+      constructor
+      · intro hy
+        have hex (i : Fin d) : ∃ k : Fin N, (k : ℝ) / N < y i ∧ y i ≤ ((k : ℕ) + 1 : ℝ) / N := by
+          have hyi := hy i
+          simp only [unit_cube, BoundedInterval.set_Ioc, Set.mem_Ioc] at hyi
+          have h_pos : 0 < (N : ℝ) * y i := mul_pos hN_pos hyi.1
+          have h_le : (N : ℝ) * y i ≤ N := mul_le_of_le_one_right hN_pos.le hyi.2
+          let m : ℤ := ⌈(N : ℝ) * y i⌉
+          have hm_pos : 0 < m := Int.ceil_pos.mpr h_pos
+          have hm_le : m ≤ N := Int.ceil_le.mpr h_le
+          have hm_lt : (m : ℝ) - 1 < (N : ℝ) * y i := by linarith [Int.ceil_lt_add_one ((N : ℝ) * y i)]
+          have hm_ge : (N : ℝ) * y i ≤ m := Int.le_ceil _
+          have hk_lt : (m - 1).toNat < N := by omega
+          refine ⟨⟨(m - 1).toNat, hk_lt⟩, ?_, ?_⟩
+          · have hk_cast : ((m - 1).toNat : ℝ) = (m : ℝ) - 1 := by
+              exact_mod_cast Int.toNat_of_nonneg (by omega)
+            rw [hk_cast, div_lt_iff₀ hN_pos]
+            linarith
+          · have hk_cast : (((m - 1).toNat : ℕ) + 1 : ℝ) = (m : ℝ) := by
+              have : ((m - 1).toNat : ℤ) + 1 = m := by omega
+              exact_mod_cast this
+            rw [hk_cast, le_div_iff₀ hN_pos]
+            linarith
+        choose k hk using hex
+        exact ⟨k, (hf_mem_iff k y).mpr hk⟩
+      · rintro ⟨k, hyk⟩ i
+        have hyi := (hf_mem_iff k y).mp hyk i
+        simp only [unit_cube, BoundedInterval.set_Ioc, Set.mem_Ioc]
+        have hk_nonneg : (0 : ℝ) ≤ (k i : ℝ) / N := by positivity
+        have hk_le : ((k i : ℕ) + 1 : ℝ) / N ≤ 1 := by
+          rw [div_le_one hN_pos]
+          exact_mod_cast Nat.succ_le_of_lt (k i).isLt
+        exact ⟨lt_of_le_of_lt hk_nonneg hyi.1, le_trans hyi.2 hk_le⟩
+    have h_card_eq : (Finset.univ : Finset ((i : Fin d) → Fin N)).card = N ^ d := by
+      rw [Finset.card_univ, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin]
+    have h_sum_eq : ∑ k ∈ (Finset.univ : Finset ((i : Fin d) → Fin N)),
+        m' (f k) (hf_el k) = (N : ℝ) ^ d * m' Q.toSet (IsElementary.box Q) := by
+      have h_const : ∀ k ∈ (Finset.univ : Finset ((i : Fin d) → Fin N)),
+          m' (f k) (hf_el k) = m' Q.toSet (IsElementary.box Q) :=
+        fun k _ ↦ htrans Q.toSet (IsElementary.box Q) (t k)
+      rw [Finset.sum_congr rfl h_const, Finset.sum_const, h_card_eq, nsmul_eq_mul]
+      push_cast
+      rfl
+    have hc_eq : c = (N : ℝ) ^ d * m' Q.toSet (IsElementary.box Q) := by
+      calc c = m' unit_cube.toSet (IsElementary.box unit_cube) := rfl
+        _ = m' (⋃ k ∈ (Finset.univ : Finset ((i : Fin d) → Fin N)), f k)
+              (hElem_biUnion _ _ hf_el) := hm_congr h_union _ _
+        _ = ∑ k ∈ (Finset.univ : Finset ((i : Fin d) → Fin N)),
+              m' (f k) (hf_el k) := hm_finset_disj _ f hf_el hf_disj
+        _ = (N : ℝ) ^ d * m' Q.toSet (IsElementary.box Q) := h_sum_eq
+    have hNd_ne : (N : ℝ) ^ d ≠ 0 := pow_ne_zero d hN_pos.ne'
+    calc m' Q.toSet (IsElementary.box Q)
+        = ((N : ℝ) ^ d)⁻¹ * ((N : ℝ) ^ d * m' Q.toSet (IsElementary.box Q)) := by field_simp
+      _ = ((N : ℝ) ^ d)⁻¹ * c := by rw [← hc_eq]
+      _ = c * (N : ℝ)⁻¹ ^ d := by rw [inv_pow, mul_comm]
+  have hm_Ioc_rat : ∀ (N : ℕ), 1 ≤ N → ∀ (m : Fin d → ℕ),
+      let B : Box d := ⟨fun i ↦ BoundedInterval.Ioc 0 ((m i : ℝ) / N)⟩
+      m' B.toSet (IsElementary.box B) = c * ∏ i : Fin d, ((m i : ℝ) / N) := by
+    intro N hN m B
+    have hN_pos : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+    let Q : Box d := ⟨fun _ ↦ BoundedInterval.Ioc 0 ((N : ℝ)⁻¹)⟩
+    let t : ((i : Fin d) → Fin (m i)) → EuclideanSpace' d :=
+      fun k ↦ .toLp 2 (fun i ↦ (k i : ℝ) / N)
+    let f : ((i : Fin d) → Fin (m i)) → Set (EuclideanSpace' d) := fun k ↦ Q.toSet + {t k}
+    have hf_el : ∀ k : (i : Fin d) → Fin (m i), IsElementary (f k) :=
+      fun k ↦ (IsElementary.box Q).translate (t k)
+    have hf_mem_iff (k : (i : Fin d) → Fin (m i)) (y : EuclideanSpace' d) :
+        y ∈ f k ↔ ∀ i, (k i : ℝ) / N < y i ∧ y i ≤ ((k i : ℕ) + 1 : ℝ) / N := by
+      constructor
+      · intro hy i
+        obtain ⟨z, hz, w, hw, rfl⟩ := Set.mem_add.mp hy
+        rw [Set.mem_singleton_iff.mp hw]
+        have hzi := hz i
+        simp only [Q, BoundedInterval.set_Ioc, Set.mem_Ioc] at hzi
+        simp only [PiLp.add_apply, t]
+        constructor
+        · linarith
+        · have : ((k i : ℕ) + 1 : ℝ) / N = (N : ℝ)⁻¹ + (k i : ℝ) / N := by ring
+          linarith
+      · intro hy
+        refine Set.mem_add.mpr ⟨.toLp 2 (fun i ↦ y i - (k i : ℝ) / N), ?_, t k, rfl, ?_⟩
+        · intro i
+          have hyi := hy i
+          simp only [Q, BoundedInterval.set_Ioc, Set.mem_Ioc]
+          have : ((k i : ℕ) + 1 : ℝ) / N = (N : ℝ)⁻¹ + (k i : ℝ) / N := by ring
+          constructor <;> linarith
+        · apply PiLp.ext; intro i; simp [t]
+    have hf_disj : ((Finset.univ : Finset ((i : Fin d) → Fin (m i))) : Set _).PairwiseDisjoint f := by
+      intro k₁ _ k₂ _ hne
+      change Disjoint (f k₁) (f k₂)
+      rw [Set.disjoint_left]
+      intro y hy₁ hy₂
+      have hk_eq : k₁ = k₂ := by
+        ext i
+        have h₁ := (hf_mem_iff k₁ y).mp hy₁ i
+        have h₂ := (hf_mem_iff k₂ y).mp hy₂ i
+        have hlt₁ : (k₁ i : ℝ) / N < ((k₂ i : ℕ) + 1 : ℝ) / N := lt_of_lt_of_le h₁.1 h₂.2
+        have hlt₂ : (k₂ i : ℝ) / N < ((k₁ i : ℕ) + 1 : ℝ) / N := lt_of_lt_of_le h₂.1 h₁.2
+        have hlt₁' : (k₁ i : ℝ) < (k₂ i : ℝ) + 1 := by
+          have := mul_lt_mul_of_pos_right hlt₁ hN_pos
+          field_simp at this
+          exact this
+        have hlt₂' : (k₂ i : ℝ) < (k₁ i : ℝ) + 1 := by
+          have := mul_lt_mul_of_pos_right hlt₂ hN_pos
+          field_simp at this
+          exact this
+        have h1 : (k₁ i : ℕ) < (k₂ i : ℕ) + 1 := by exact_mod_cast hlt₁'
+        have h2 : (k₂ i : ℕ) < (k₁ i : ℕ) + 1 := by exact_mod_cast hlt₂'
+        omega
+      exact hne hk_eq
+    have h_union : B.toSet = ⋃ k ∈ (Finset.univ : Finset ((i : Fin d) → Fin (m i))), f k := by
+      ext y
+      simp only [Set.mem_iUnion, Finset.mem_univ, exists_true_left]
+      constructor
+      · intro hy
+        have hex (i : Fin d) : ∃ k : Fin (m i), (k : ℝ) / N < y i ∧ y i ≤ ((k : ℕ) + 1 : ℝ) / N := by
+          have hyi := hy i
+          simp only [B, BoundedInterval.set_Ioc, Set.mem_Ioc] at hyi
+          have h_pos : 0 < (N : ℝ) * y i := mul_pos hN_pos hyi.1
+          have h_le : (N : ℝ) * y i ≤ m i := by
+            have := mul_le_mul_of_nonneg_left hyi.2 hN_pos.le
+            field_simp at this
+            exact this
+          let p : ℤ := ⌈(N : ℝ) * y i⌉
+          have hp_pos : 0 < p := Int.ceil_pos.mpr h_pos
+          have hp_le : p ≤ m i := Int.ceil_le.mpr h_le
+          have hp_lt : (p : ℝ) - 1 < (N : ℝ) * y i := by linarith [Int.ceil_lt_add_one ((N : ℝ) * y i)]
+          have hp_ge : (N : ℝ) * y i ≤ p := Int.le_ceil _
+          have hk_lt : (p - 1).toNat < m i := by omega
+          refine ⟨⟨(p - 1).toNat, hk_lt⟩, ?_, ?_⟩
+          · have hk_cast : ((p - 1).toNat : ℝ) = (p : ℝ) - 1 := by
+              exact_mod_cast Int.toNat_of_nonneg (by omega)
+            rw [hk_cast, div_lt_iff₀ hN_pos]
+            linarith
+          · have hk_cast : (((p - 1).toNat : ℕ) + 1 : ℝ) = (p : ℝ) := by
+              have : ((p - 1).toNat : ℤ) + 1 = p := by omega
+              exact_mod_cast this
+            rw [hk_cast, le_div_iff₀ hN_pos]
+            linarith
+        choose k hk using hex
+        exact ⟨k, (hf_mem_iff k y).mpr hk⟩
+      · rintro ⟨k, hyk⟩ i
+        have hyi := (hf_mem_iff k y).mp hyk i
+        simp only [B, BoundedInterval.set_Ioc, Set.mem_Ioc]
+        have hk_nonneg : (0 : ℝ) ≤ (k i : ℝ) / N := by positivity
+        have hk_le : ((k i : ℕ) + 1 : ℝ) / N ≤ (m i : ℝ) / N := by
+          gcongr
+          exact_mod_cast Nat.succ_le_of_lt (k i).isLt
+        exact ⟨lt_of_le_of_lt hk_nonneg hyi.1, le_trans hyi.2 hk_le⟩
+    have h_card_eq : (Finset.univ : Finset ((i : Fin d) → Fin (m i))).card = ∏ i : Fin d, m i := by
+      rw [Finset.card_univ, Fintype.card_pi]
+      simp [Fintype.card_fin]
+    have h_sum_eq : ∑ k ∈ (Finset.univ : Finset ((i : Fin d) → Fin (m i))),
+        m' (f k) (hf_el k) =
+          (∏ i : Fin d, (m i : ℝ)) * m' Q.toSet (IsElementary.box Q) := by
+      have h_const : ∀ k ∈ (Finset.univ : Finset ((i : Fin d) → Fin (m i))),
+          m' (f k) (hf_el k) = m' Q.toSet (IsElementary.box Q) :=
+        fun k _ ↦ htrans Q.toSet (IsElementary.box Q) (t k)
+      rw [Finset.sum_congr rfl h_const, Finset.sum_const, h_card_eq, nsmul_eq_mul]
+      push_cast
+      rfl
+    calc m' B.toSet (IsElementary.box B)
+        = m' (⋃ k ∈ (Finset.univ : Finset ((i : Fin d) → Fin (m i))), f k)
+            (hElem_biUnion _ _ hf_el) := hm_congr h_union _ _
+      _ = ∑ k ∈ (Finset.univ : Finset ((i : Fin d) → Fin (m i))),
+            m' (f k) (hf_el k) := hm_finset_disj _ f hf_el hf_disj
+      _ = (∏ i : Fin d, (m i : ℝ)) * m' Q.toSet (IsElementary.box Q) := h_sum_eq
+      _ = (∏ i : Fin d, (m i : ℝ)) * (c * (N : ℝ)⁻¹ ^ d) := by rw [hm_Q N hN]
+      _ = c * ((∏ i : Fin d, (m i : ℝ)) * (N : ℝ)⁻¹ ^ d) := by ring
+      _ = c * ∏ i : Fin d, ((m i : ℝ) / N) := by
+          simp only [div_eq_mul_inv, Finset.prod_mul_distrib, Finset.prod_const,
+            Finset.card_univ, Fintype.card_fin]
+  have hm_Ioc : ∀ (a b : Fin d → ℝ), (∀ i, a i < b i) →
+      let B : Box d := ⟨fun i ↦ BoundedInterval.Ioc (a i) (b i)⟩
+      m' B.toSet (IsElementary.box B) = c * |B|ᵥ := by
+    intro a b hab B
+    let l : Fin d → ℝ := fun i ↦ b i - a i
+    have hl_pos : ∀ i, 0 < l i := fun i ↦ sub_pos.mpr (hab i)
+    let B₀ : Box d := ⟨fun i ↦ BoundedInterval.Ioc 0 (l i)⟩
+    let x_neg : EuclideanSpace' d := .toLp 2 (fun i ↦ - a i)
+    have h_trans_eq : B.toSet + {x_neg} = B₀.toSet := by
+      ext y
+      constructor
+      · intro hy i
+        obtain ⟨z, hz, w, hw, rfl⟩ := Set.mem_add.mp hy
+        rw [Set.mem_singleton_iff.mp hw]
+        have hzi := hz i
+        simp only [B, B₀, BoundedInterval.set_Ioc, Set.mem_Ioc, PiLp.add_apply, x_neg] at hzi ⊢
+        constructor <;> linarith
+      · intro hy
+        refine Set.mem_add.mpr ⟨.toLp 2 (fun i ↦ y i + a i), ?_, x_neg, rfl, ?_⟩
+        · intro i
+          have hyi := hy i
+          simp only [B, B₀, BoundedInterval.set_Ioc, Set.mem_Ioc] at hyi ⊢
+          constructor <;> linarith
+        · apply PiLp.ext; intro i; simp [x_neg]
+    have hm_B₀ : m' B.toSet (IsElementary.box B) = m' B₀.toSet (IsElementary.box B₀) := by
+      rw [← htrans B.toSet (IsElementary.box B) x_neg]
+      exact hm_congr h_trans_eq _ _
+    have hB_vol : |B|ᵥ = ∏ i : Fin d, l i := by
+      simp only [Box.volume, B, BoundedInterval.length]
+      refine Finset.prod_congr rfl (fun i _ ↦ max_eq_left (hl_pos i).le)
+    let m_low : ℕ → Fin d → ℕ := fun N i ↦ ⌊(N : ℝ) * l i⌋.toNat
+    let m_high : ℕ → Fin d → ℕ := fun N i ↦ ⌈(N : ℝ) * l i⌉.toNat
+    have h_low_le : ∀ N : ℕ, 1 ≤ N →
+        c * (∏ i : Fin d, ((m_low N i : ℝ) / N)) ≤ m' B₀.toSet (IsElementary.box B₀) := by
+      intro N hN
+      have hN_pos : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+      let B_low : Box d := ⟨fun i ↦ BoundedInterval.Ioc 0 ((m_low N i : ℝ) / N)⟩
+      have h_sub : B_low.toSet ⊆ B₀.toSet := by
+        intro y hy i
+        have hyi := hy i
+        simp only [B_low, B₀, BoundedInterval.set_Ioc, Set.mem_Ioc] at hyi ⊢
+        have hm_le : (m_low N i : ℝ) / N ≤ l i := by
+          rw [div_le_iff₀ hN_pos]
+          have h_nonneg : 0 ≤ ⌊(N : ℝ) * l i⌋ := Int.floor_nonneg.mpr (mul_nonneg hN_pos.le (hl_pos i).le)
+          have h_cast : (m_low N i : ℝ) = (⌊(N : ℝ) * l i⌋ : ℝ) := by
+            exact_mod_cast Int.toNat_of_nonneg h_nonneg
+          rw [h_cast, mul_comm]
+          exact Int.floor_le _
+        exact ⟨hyi.1, le_trans hyi.2 hm_le⟩
+      rw [← hm_Ioc_rat N hN (m_low N)]
+      exact hm_mono h_sub _ _
+    have h_high_le : ∀ N : ℕ, 1 ≤ N →
+        m' B₀.toSet (IsElementary.box B₀) ≤ c * (∏ i : Fin d, ((m_high N i : ℝ) / N)) := by
+      intro N hN
+      have hN_pos : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+      let B_high : Box d := ⟨fun i ↦ BoundedInterval.Ioc 0 ((m_high N i : ℝ) / N)⟩
+      have h_sub : B₀.toSet ⊆ B_high.toSet := by
+        intro y hy i
+        have hyi := hy i
+        simp only [B_high, B₀, BoundedInterval.set_Ioc, Set.mem_Ioc] at hyi ⊢
+        have hl_le : l i ≤ (m_high N i : ℝ) / N := by
+          rw [le_div_iff₀ hN_pos]
+          have h_nonneg : 0 ≤ ⌈(N : ℝ) * l i⌉ :=
+            Int.ceil_nonneg (mul_nonneg hN_pos.le (hl_pos i).le)
+          have h_cast : (m_high N i : ℝ) = (⌈(N : ℝ) * l i⌉ : ℝ) := by
+            exact_mod_cast Int.toNat_of_nonneg h_nonneg
+          rw [h_cast, mul_comm]
+          exact Int.le_ceil _
+        exact ⟨hyi.1, le_trans hyi.2 hl_le⟩
+      rw [← hm_Ioc_rat N hN (m_high N)]
+      exact hm_mono h_sub _ _
+    have h_inv : Filter.atTop.Tendsto (fun N : ℕ ↦ (N : ℝ)⁻¹) (nhds 0) :=
+      tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop
+    have h_tend_low_coord (i : Fin d) :
+        Filter.atTop.Tendsto (fun N : ℕ ↦ (m_low N i : ℝ) / N) (nhds (l i)) := by
+      have h1 : ∀ N : ℕ, 1 ≤ N → l i - (N : ℝ)⁻¹ ≤ (m_low N i : ℝ) / N := by
+        intro N hN
+        have hN_pos : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+        have h_nonneg : 0 ≤ ⌊(N : ℝ) * l i⌋ := Int.floor_nonneg.mpr (mul_nonneg hN_pos.le (hl_pos i).le)
+        have h_cast : (m_low N i : ℝ) = (⌊(N : ℝ) * l i⌋ : ℝ) := by
+          exact_mod_cast Int.toNat_of_nonneg h_nonneg
+        have hlt : (N : ℝ) * l i - 1 < (m_low N i : ℝ) := by
+          rw [h_cast]; linarith [Int.lt_floor_add_one ((N : ℝ) * l i)]
+        calc l i - (N : ℝ)⁻¹ = ((N : ℝ) * l i - 1) / N := by field_simp
+          _ ≤ (m_low N i : ℝ) / N := by gcongr
+      have h2 : ∀ N : ℕ, 1 ≤ N → (m_low N i : ℝ) / N ≤ l i := by
+        intro N hN
+        have hN_pos : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+        have h_nonneg : 0 ≤ ⌊(N : ℝ) * l i⌋ := Int.floor_nonneg.mpr (mul_nonneg hN_pos.le (hl_pos i).le)
+        have h_cast : (m_low N i : ℝ) = (⌊(N : ℝ) * l i⌋ : ℝ) := by
+          exact_mod_cast Int.toNat_of_nonneg h_nonneg
+        rw [div_le_iff₀ hN_pos, h_cast, mul_comm]
+        exact Int.floor_le _
+      exact tendsto_of_tendsto_of_tendsto_of_le_of_le'
+        (by simpa using tendsto_const_nhds.sub h_inv) tendsto_const_nhds
+        (Filter.eventually_atTop.mpr ⟨1, h1⟩) (Filter.eventually_atTop.mpr ⟨1, h2⟩)
+    have h_tend_high_coord (i : Fin d) :
+        Filter.atTop.Tendsto (fun N : ℕ ↦ (m_high N i : ℝ) / N) (nhds (l i)) := by
+      have h1 : ∀ N : ℕ, 1 ≤ N → l i ≤ (m_high N i : ℝ) / N := by
+        intro N hN
+        have hN_pos : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+        have h_nonneg : 0 ≤ ⌈(N : ℝ) * l i⌉ :=
+          Int.ceil_nonneg (mul_nonneg hN_pos.le (hl_pos i).le)
+        have h_cast : (m_high N i : ℝ) = (⌈(N : ℝ) * l i⌉ : ℝ) := by
+          exact_mod_cast Int.toNat_of_nonneg h_nonneg
+        rw [le_div_iff₀ hN_pos, h_cast, mul_comm]
+        exact Int.le_ceil _
+      have h2 : ∀ N : ℕ, 1 ≤ N → (m_high N i : ℝ) / N ≤ l i + (N : ℝ)⁻¹ := by
+        intro N hN
+        have hN_pos : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+        have h_nonneg : 0 ≤ ⌈(N : ℝ) * l i⌉ :=
+          Int.ceil_nonneg (mul_nonneg hN_pos.le (hl_pos i).le)
+        have h_cast : (m_high N i : ℝ) = (⌈(N : ℝ) * l i⌉ : ℝ) := by
+          exact_mod_cast Int.toNat_of_nonneg h_nonneg
+        have hlt : (m_high N i : ℝ) < (N : ℝ) * l i + 1 := by
+          rw [h_cast]; exact Int.ceil_lt_add_one _
+        calc (m_high N i : ℝ) / N ≤ ((N : ℝ) * l i + 1) / N := by gcongr
+          _ = l i + (N : ℝ)⁻¹ := by field_simp
+      exact tendsto_of_tendsto_of_tendsto_of_le_of_le'
+        tendsto_const_nhds (by simpa using tendsto_const_nhds.add h_inv)
+        (Filter.eventually_atTop.mpr ⟨1, h1⟩) (Filter.eventually_atTop.mpr ⟨1, h2⟩)
+    have h_tend_low : Filter.atTop.Tendsto
+        (fun N : ℕ ↦ c * ∏ i : Fin d, ((m_low N i : ℝ) / N)) (nhds (c * ∏ i : Fin d, l i)) :=
+      (tendsto_finsetProd Finset.univ (fun i _ ↦ h_tend_low_coord i)).const_mul c
+    have h_tend_high : Filter.atTop.Tendsto
+        (fun N : ℕ ↦ c * ∏ i : Fin d, ((m_high N i : ℝ) / N)) (nhds (c * ∏ i : Fin d, l i)) :=
+      (tendsto_finsetProd Finset.univ (fun i _ ↦ h_tend_high_coord i)).const_mul c
+    have h_le1 : c * ∏ i : Fin d, l i ≤ m' B₀.toSet (IsElementary.box B₀) :=
+      le_of_tendsto_of_tendsto h_tend_low tendsto_const_nhds (Filter.eventually_atTop.mpr ⟨1, h_low_le⟩)
+    have h_le2 : m' B₀.toSet (IsElementary.box B₀) ≤ c * ∏ i : Fin d, l i :=
+      le_of_tendsto_of_tendsto tendsto_const_nhds h_tend_high (Filter.eventually_atTop.mpr ⟨1, h_high_le⟩)
+    rw [hm_B₀, hB_vol]
+    exact le_antisymm h_le2 h_le1
+  have hm_box : ∀ B : Box d, m' B.toSet (IsElementary.box B) = c * |B|ᵥ := by
+    intro B
+    by_cases hne : B.toSet.Nonempty
+    · have h_le : ∀ i : Fin d, (B.side i).a ≤ (B.side i).b :=
+        fun i ↦ (B.side i).nonempty_implies_le (B.side_nonempty_of_nonempty hne i)
+      by_cases h_strict : ∀ i : Fin d, (B.side i).a < (B.side i).b
+      · let B_open : Box d := ⟨fun i ↦ BoundedInterval.Ioo (B.side i).a (B.side i).b⟩
+        let B_oc : Box d := ⟨fun i ↦ BoundedInterval.Ioc (B.side i).a (B.side i).b⟩
+        let B_closed : Box d := ⟨fun i ↦ BoundedInterval.Icc (B.side i).a (B.side i).b⟩
+        let B_L : Fin d → Box d := fun i ↦
+          ⟨fun j ↦ if j = i then BoundedInterval.Icc (B.side i).a (B.side i).a
+                    else BoundedInterval.Icc (B.side j).a (B.side j).b⟩
+        let B_R : Fin d → Box d := fun i ↦
+          ⟨fun j ↦ if j = i then BoundedInterval.Icc (B.side i).b (B.side i).b
+                    else BoundedInterval.Icc (B.side j).a (B.side j).b⟩
+        have h_cover : B_closed.toSet ⊆
+            B_open.toSet ∪ ((⋃ i ∈ (Finset.univ : Finset (Fin d)), (B_L i).toSet) ∪
+              (⋃ i ∈ (Finset.univ : Finset (Fin d)), (B_R i).toSet)) := by
+          intro x hx
+          by_cases hx_open : x ∈ B_open.toSet
+          · exact Or.inl hx_open
+          · right
+            have hx_not : ∃ i, x i ∉ (B_open.side i : Set ℝ) := by
+              by_contra h_all
+              push Not at h_all
+              exact hx_open h_all
+            obtain ⟨i, hi⟩ := hx_not
+            have hxi_closed := hx i
+            simp only [B_closed, BoundedInterval.set_Icc, Set.mem_Icc] at hxi_closed
+            simp only [B_open, BoundedInterval.set_Ioo, Set.mem_Ioo] at hi
+            rcases eq_or_lt_of_le hxi_closed.1 with ha_eq | ha_lt
+            · left
+              rw [Set.mem_iUnion₂]
+              refine ⟨i, Finset.mem_univ i, fun j ↦ ?_⟩
+              by_cases hj : j = i
+              · subst hj; simp [B_L, ha_eq]
+              · simp [B_L, hj]; exact hx j
+            · right
+              have hb_eq : x i = (B.side i).b := by
+                rcases eq_or_lt_of_le hxi_closed.2 with h_eq | h_lt
+                · exact h_eq
+                · exact False.elim (hi ⟨ha_lt, h_lt⟩)
+              rw [Set.mem_iUnion₂]
+              refine ⟨i, Finset.mem_univ i, fun j ↦ ?_⟩
+              by_cases hj : j = i
+              · subst hj; simp [B_R, hb_eq]
+              · simp [B_R, hj]; exact hx j
+        have hL_zero : ∀ i ∈ (Finset.univ : Finset (Fin d)),
+            m' (B_L i).toSet (IsElementary.box (B_L i)) = 0 :=
+          fun i _ ↦ hm_singleton (i₀ := i) (x₀ := (B.side i).a) (by simp [B_L])
+        have hR_zero : ∀ i ∈ (Finset.univ : Finset (Fin d)),
+            m' (B_R i).toSet (IsElementary.box (B_R i)) = 0 :=
+          fun i _ ↦ hm_singleton (i₀ := i) (x₀ := (B.side i).b) (by simp [B_R])
+        have h_closed_le_open :
+            m' B_closed.toSet (IsElementary.box B_closed) ≤
+              m' B_open.toSet (IsElementary.box B_open) := by
+          have h_el_L : ∀ i : Fin d, IsElementary (B_L i).toSet :=
+            fun i ↦ IsElementary.box (B_L i)
+          have h_el_R : ∀ i : Fin d, IsElementary (B_R i).toSet :=
+            fun i ↦ IsElementary.box (B_R i)
+          have h1 := hm_mono h_cover (IsElementary.box B_closed)
+            ((IsElementary.box B_open).union ((hElem_biUnion Finset.univ _ h_el_L).union (hElem_biUnion Finset.univ _ h_el_R)))
+          have h2 := hm_union (IsElementary.box B_open)
+            ((hElem_biUnion Finset.univ _ h_el_L).union (hElem_biUnion Finset.univ _ h_el_R))
+          have h3 := hm_union (hElem_biUnion Finset.univ _ h_el_L) (hElem_biUnion Finset.univ _ h_el_R)
+          have h4 := hm_finset_subadd Finset.univ (fun i ↦ (B_L i).toSet) h_el_L
+          have h5 := hm_finset_subadd Finset.univ (fun i ↦ (B_R i).toSet) h_el_R
+          rw [Finset.sum_eq_zero hL_zero] at h4
+          rw [Finset.sum_eq_zero hR_zero] at h5
+          linarith
+        have h_open_B : B_open.toSet ⊆ B.toSet := fun x hx i ↦
+          (BoundedInterval.subset_iff _ _).mp (BoundedInterval.Ioo_subset (B.side i)) (hx i)
+        have h_B_closed : B.toSet ⊆ B_closed.toSet := fun x hx i ↦
+          (BoundedInterval.subset_iff _ _).mp (BoundedInterval.subset_Icc (B.side i)) (hx i)
+        have h_open_oc : B_open.toSet ⊆ B_oc.toSet := fun x hx i ↦
+          (BoundedInterval.subset_iff _ _).mp (BoundedInterval.Ioo_subset (B_oc.side i)) (hx i)
+        have h_oc_closed : B_oc.toSet ⊆ B_closed.toSet := fun x hx i ↦
+          (BoundedInterval.subset_iff _ _).mp (BoundedInterval.subset_Icc (B_oc.side i)) (hx i)
+        have hm_B_eq_open : m' B.toSet (IsElementary.box B) = m' B_open.toSet (IsElementary.box B_open) := by
+          have h1 := hm_mono h_open_B (IsElementary.box B_open) (IsElementary.box B)
+          have h2 := hm_mono h_B_closed (IsElementary.box B) (IsElementary.box B_closed)
+          linarith
+        have hm_oc_eq_open : m' B_oc.toSet (IsElementary.box B_oc) = m' B_open.toSet (IsElementary.box B_open) := by
+          have h1 := hm_mono h_open_oc (IsElementary.box B_open) (IsElementary.box B_oc)
+          have h2 := hm_mono h_oc_closed (IsElementary.box B_oc) (IsElementary.box B_closed)
+          linarith
+        have h_vol_eq : |B_oc|ᵥ = |B|ᵥ := by
+          simp only [Box.volume, B_oc, BoundedInterval.length]
+        rw [hm_B_eq_open, ← hm_oc_eq_open, ← h_vol_eq]
+        exact hm_Ioc (fun i ↦ (B.side i).a) (fun i ↦ (B.side i).b) h_strict
+      · push Not at h_strict
+        obtain ⟨i₀, hi₀⟩ := h_strict
+        have ha_eq : (B.side i₀).a = (B.side i₀).b := le_antisymm (h_le i₀) hi₀
+        have hside_ne : (B.side i₀).toSet.Nonempty := B.side_nonempty_of_nonempty hne i₀
+        have hside_eq : B.side i₀ = BoundedInterval.Icc (B.side i₀).a (B.side i₀).a := by
+          apply BoundedInterval.toSet_injective_of_nonempty hside_ne ⟨(B.side i₀).a, by simp⟩
+          ext x
+          constructor
+          · intro hx
+            have hx_Icc := (BoundedInterval.subset_iff _ _).mp
+              (BoundedInterval.subset_Icc (B.side i₀)) hx
+            simpa [BoundedInterval.set_Icc, ha_eq] using hx_Icc
+          · intro hx
+            simp only [BoundedInterval.set_Icc, Set.mem_Icc] at hx
+            have hx_eq : x = (B.side i₀).a := le_antisymm hx.2 hx.1
+            obtain ⟨y, hy⟩ := hside_ne
+            have hy_Icc := (BoundedInterval.subset_iff _ _).mp
+              (BoundedInterval.subset_Icc (B.side i₀)) hy
+            have hy_eq : y = (B.side i₀).a := by
+              simp only [BoundedInterval.set_Icc, Set.mem_Icc] at hy_Icc
+              linarith [hy_Icc.1, hy_Icc.2, ha_eq]
+            rwa [hx_eq, ← hy_eq]
+        have hm_zero : m' B.toSet (IsElementary.box B) = 0 := hm_singleton hside_eq
+        have hvol_zero : |B|ᵥ = 0 := by
+          rw [Box.volume]
+          apply Finset.prod_eq_zero (Finset.mem_univ i₀)
+          rw [hside_eq]
+          simp [BoundedInterval.length]
+        rw [hm_zero, hvol_zero, mul_zero]
+    · have hB_empty : B.toSet = ∅ := Set.not_nonempty_iff_eq_empty.mp hne
+      rw [hm_congr hB_empty (IsElementary.box B) (IsElementary.empty d), hm_empty,
+          Box.volume_eq_zero_of_empty B hB_empty, mul_zero]
+  intro E hE
+  set T := hE.partition.choose
+  have hT_disj : (T : Set (Box d)).PairwiseDisjoint Box.toSet := hE.partition.choose_spec.1
+  have hE_eq : E = ⋃ B ∈ T, B.toSet := hE.partition.choose_spec.2
+  have h_el : ∀ B : Box d, IsElementary B.toSet := fun B ↦ IsElementary.box B
+  calc m' E hE
+      = m' (⋃ B ∈ T, B.toSet) (hElem_biUnion T Box.toSet h_el) := hm_congr hE_eq _ _
+    _ = ∑ B ∈ T, m' B.toSet (IsElementary.box B) := hm_finset_disj T Box.toSet h_el hT_disj
+    _ = ∑ B ∈ T, c * |B|ᵥ := Finset.sum_congr rfl (fun B _ ↦ hm_box B)
+    _ = c * ∑ B ∈ T, |B|ᵥ := (Finset.mul_sum T (fun B ↦ |B|ᵥ) c).symm
+    _ = c * hE.measure := by rw [hE.measure_eq hT_disj hE_eq]
 
 /-- The d-dimensional unit cube (0,1\]^d. -/
 abbrev Box.unit_cube (d:ℕ) : Box d := { side := fun _ ↦ BoundedInterval.Ioc 0 1}
@@ -1847,7 +3055,17 @@ theorem IsElementary.measure_uniq' {d:ℕ} {m': (E: Set (EuclideanSpace' d)) →
   (htrans: ∀ E: Set (EuclideanSpace' d), ∀ (hE: IsElementary E) (x: EuclideanSpace' d), m' (E + {x}) (hE.translate x) = m' E hE)
   (hcube : m' (Box.unit_cube d) (IsElementary.box _) = 1) :
   ∀ E: Set (EuclideanSpace' d), ∀ hE: IsElementary E, m' E hE = hE.measure := by
-    sorry
+  -- [Exercise solution]
+  obtain ⟨c, _, hc⟩ := IsElementary.measure_uniq hnonneg hadd htrans
+  have hunit : (IsElementary.box (Box.unit_cube d)).measure = 1 := by
+    rw [IsElementary.measure_of_box]
+    simp [Box.volume, BoundedInterval.length]
+  have hc1 : c = 1 := by
+    have h := hc (Box.unit_cube d) (IsElementary.box (Box.unit_cube d))
+    rw [hcube, hunit, mul_one] at h
+    exact h.symm
+  intro E hE
+  rw [hc E hE, hc1, one_mul]
 
 /-- The Cartesian product of two boxes is a box in the sum dimension. -/
 abbrev Box.prod {d₁ d₂:ℕ} (B₁: Box d₁) (B₂: Box d₂) : Box (d₁ + d₂) where

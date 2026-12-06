@@ -194,28 +194,114 @@ example {X Y Z:Prop} (h: [X,Y,Z].TFAE) : X ↔ Y := by
   exact h.out 1 2
 
 /-- Exercise A.1.1.  Fill in the first {syntax term}`sorry` with something reasonable. -/
-example {X Y:Prop} : ¬ ((X ∨ Y) ∧ ¬ (X ∧ Y)) ↔ sorry := by sorry
+example {X Y:Prop} : ¬ ((X ∨ Y) ∧ ¬ (X ∧ Y)) ↔ (X ∧ Y) ∨ (¬ X ∧ ¬ Y) := by
+  -- [Exercise solution]
+  constructor
+  . intro h
+    by_cases hX : X
+    . by_cases hY : Y
+      . left
+        exact ⟨hX, hY⟩
+      . exfalso
+        apply h
+        constructor
+        . left
+          exact hX
+        . intro hXY
+          exact hY hXY.2
+    . by_cases hY : Y
+      . exfalso
+        apply h
+        constructor
+        . right
+          exact hY
+        . intro hXY
+          exact hX hXY.1
+      . right
+        exact ⟨hX, hY⟩
+  . intro h hXor
+    rcases h with ⟨hX, hY⟩ | ⟨hnX, hnY⟩
+    . exact hXor.2 ⟨hX, hY⟩
+    . rcases hXor.1 with hX | hY
+      . exact hnX hX
+      . exact hnY hY
 
 /-- Exercise A.1.2.  Fill in the first {syntax term}`sorry` with something reasonable. -/
-example {X Y:Prop} : ¬ (X ↔ Y) ↔ sorry := by sorry
+example {X Y:Prop} : ¬ (X ↔ Y) ↔ (X ∧ ¬ Y) ∨ (¬ X ∧ Y) := by
+  -- [Exercise solution]
+  constructor
+  . intro h
+    by_cases hX : X
+    . by_cases hY : Y
+      . exfalso
+        apply h
+        constructor
+        . intro _
+          exact hY
+        . intro _
+          exact hX
+      . left
+        exact ⟨hX, hY⟩
+    . by_cases hY : Y
+      . right
+        exact ⟨hX, hY⟩
+      . exfalso
+        apply h
+        constructor
+        . intro hX'
+          exact absurd hX' hX
+        . intro hY'
+          exact absurd hY' hY
+  . intro h hiff
+    rcases h with ⟨hX, hnY⟩ | ⟨hnX, hY⟩
+    . exact hnY (hiff.mp hX)
+    . exact hnX (hiff.mpr hY)
 
 /-- Exercise A.1.3. -/
 def Exercise_A_1_3 : Decidable (∀ (X Y: Prop), (X → Y) → (¬X → ¬ Y) → (X ↔ Y)) := by
+  -- [Exercise solution]
   --the first line of this construction should be either `apply isTrue` or `apply isFalse`,
   --depending on whether you believe the given statement to be true or false. 
-  sorry
+  apply isTrue
+  intro X Y hXY hnXY
+  constructor
+  . exact hXY
+  intro hY
+  by_contra hX
+  exact hnXY hX hY
 
 /-- Exercise A.1.4. -/
 def Exercise_A_1_4 : Decidable (∀ (X Y: Prop), (X → Y) → (¬Y → ¬ X) → (X ↔ Y)) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isFalse
+  intro h
+  have h1 : False → True := by
+    intro hF
+    contradiction
+  have h2 : ¬ True → ¬ False := by
+    intro hnT
+    contradiction
+  have hFT : False ↔ True := h False True h1 h2
+  exact hFT.mpr trivial
 
 /-- Exercise A.1.5. -/
 def Exercise_A_1_5 : Decidable (∀ (X Y Z: Prop), (X ↔ Y) → (Y ↔ Z) → [X,Y,Z].TFAE) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isTrue
+  intro X Y Z hXY hYZ
+  tfae_have 1 ↔ 2 := by exact hXY
+  tfae_have 2 ↔ 3 := by exact hYZ
+  tfae_finish
 
 /-- Exercise A.1.6. -/
 def Exercise_A_1_6 : Decidable (∀ (X Y Z: Prop), (X → Y) → (Y → Z) → (Z → X) → [X,Y,Z].TFAE) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isTrue
+  intro X Y Z hXY hYZ hZX
+  tfae_have 1 → 2 := by exact hXY
+  tfae_have 2 → 3 := by exact hYZ
+  tfae_have 3 → 1 := by exact hZX
+  tfae_finish

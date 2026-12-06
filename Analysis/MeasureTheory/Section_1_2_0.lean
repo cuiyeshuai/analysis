@@ -580,7 +580,254 @@ example : ∃ f: ℕ → ℝ → ℝ, ∃ F: ℝ → ℝ,
     (∀ x ∈ Set.Icc 0 1, Filter.atTop.Tendsto (fun n ↦ f n x) (nhds (F x))) ∧
     (∀ n, RiemannIntegrableOn (f n) (Icc 0 1)) ∧
     ¬ RiemannIntegrableOn F (Icc 0 1) := by
-  sorry
+  -- [Exercise solution]
+  classical
+  -- Enumerate the rationals ℚ via a surjection q : ℕ → ℚ
+  obtain ⟨q, hq_surj⟩ := exists_surjective_nat ℚ
+  -- f n is the indicator of {q 0, ..., q n}, and F is the Dirichlet indicator of ℚ
+  let f : ℕ → ℝ → ℝ := fun n x => if ∃ k ≤ n, (q k : ℝ) = x then 1 else 0
+  let F : ℝ → ℝ := fun x => if ∃ r : ℚ, (r : ℝ) = x then 1 else 0
+  refine ⟨f, F, ?_, ?_, ?_, ?_⟩
+  · -- Uniformly bounded by M = 1
+    use 1
+    intro n x _
+    dsimp [f]
+    split_ifs <;> norm_num
+  · -- Pointwise convergence on [0, 1]
+    intro x _
+    by_cases hx : ∃ r : ℚ, (r : ℝ) = x
+    · obtain ⟨r, rfl⟩ := hx
+      obtain ⟨N, hN⟩ := hq_surj r
+      have hF : F (r : ℝ) = 1 := by simp [F]
+      rw [hF]
+      apply tendsto_const_nhds.congr'
+      filter_upwards [Filter.eventually_ge_atTop N] with n hn
+      have h_mem : ∃ k ≤ n, q k = r := ⟨N, hn, hN⟩
+      simp [f, h_mem]
+    · have hF : F x = 0 := by simp [F, hx]
+      rw [hF]
+      apply tendsto_const_nhds.congr'
+      filter_upwards with n
+      have h_not : ¬ ∃ k ≤ n, (q k : ℝ) = x := by
+        rintro ⟨k, -, hk⟩
+        exact hx ⟨q k, hk⟩
+      simp [f, h_not]
+  · -- Each f n is Riemann integrable on [0, 1] with integral 0
+    intro n
+    have hI : (Icc 0 1 : BoundedInterval) = Icc (Icc 0 1).a (Icc 0 1).b := by simp
+    have h_ne : (Icc 0 1 : BoundedInterval).toSet.Nonempty := ⟨0, by simp [BoundedInterval.toSet]⟩
+    refine ⟨hI, h_ne, 0, ?_⟩
+    rw [riemann_integral_eq_iff]
+    intro ε hε
+    let δ : ℝ := ε / (2 * ((n : ℝ) + 1))
+    have hδ : 0 < δ := by positivity
+    refine ⟨δ, hδ, fun m P hP_norm => ?_⟩
+    -- All tags hitting a single point x₀ can come from at most 2 subintervals
+    have h_tag_sum_le : ∀ x₀ : ℝ,
+        ∑ i ∈ Finset.univ.filter (fun i : Fin m => P.x_tag i = x₀), P.delta i ≤ 2 * P.norm := by
+      intro x₀
+      let S := Finset.univ.filter (fun i : Fin m => P.x_tag i = x₀)
+      have h_delta_le : ∀ i : Fin m, P.delta i ≤ P.norm := by
+        intro i
+        apply le_ciSup (Set.Finite.bddAbove (Set.finite_range P.delta)) i
+      have h_card : S.card ≤ 2 := by
+        by_contra h_gt
+        have h3 : 3 ≤ S.card := by omega
+        -- Pick three distinct indices in S
+        obtain ⟨a, ha, b, hb, c, hc, hab, hac, hbc⟩ := Finset.two_lt_card.mp (by omega : 2 < S.card)
+        have h_no_three : ∀ i j l : Fin m, i < j → j < l → i ∈ S → j ∈ S → l ∈ S → False := by
+          intro i j l hij hjl hi _ hl
+          have hi_eq : P.x_tag i = x₀ := (Finset.mem_filter.mp hi).2
+          have hl_eq : P.x_tag l = x₀ := (Finset.mem_filter.mp hl).2
+          have h_succ_le : i.succ ≤ j.castSucc := by
+            change i.val + 1 ≤ j.val
+            exact hij
+          have h_j_lt : j.castSucc < j.succ := Fin.castSucc_lt_succ
+          have h_j_le : j.succ ≤ l.castSucc := by
+            change j.val + 1 ≤ l.val
+            exact hjl
+          have h_x_lt : P.x i.succ < P.x l.castSucc := by
+            have h1 : P.x i.succ ≤ P.x j.castSucc := P.x_mono.monotone h_succ_le
+            have h2 : P.x j.castSucc < P.x j.succ := P.x_mono h_j_lt
+            have h3' : P.x j.succ ≤ P.x l.castSucc := P.x_mono.monotone h_j_le
+            linarith
+          have hi_le : P.x_tag i ≤ P.x i.succ := (P.x_tag_between i).2
+          have hl_ge : P.x l.castSucc ≤ P.x_tag l := (P.x_tag_between l).1
+          linarith
+        rcases lt_trichotomy a b with hab' | rfl | hab'
+        · rcases lt_trichotomy b c with hbc' | rfl | hbc'
+          · exact h_no_three a b c hab' hbc' ha hb hc
+          · exact hbc rfl
+          · rcases lt_trichotomy a c with hac' | rfl | hac'
+            · exact h_no_three a c b hac' hbc' ha hc hb
+            · exact hac rfl
+            · exact h_no_three c a b hac' hab' hc ha hb
+        · exact hab rfl
+        · rcases lt_trichotomy a c with hac' | rfl | hac'
+          · exact h_no_three b a c hab' hac' hb ha hc
+          · exact hac rfl
+          · rcases lt_trichotomy b c with hbc' | rfl | hbc'
+            · exact h_no_three b c a hbc' hac' hb hc ha
+            · exact hbc rfl
+            · exact h_no_three c b a hbc' hab' hc hb ha
+      calc ∑ i ∈ S, P.delta i
+          ≤ ∑ _i ∈ S, P.norm := Finset.sum_le_sum (fun i _ => h_delta_le i)
+        _ = (S.card : ℝ) * P.norm := by simp [Finset.sum_const, nsmul_eq_mul]
+        _ ≤ 2 * P.norm := by
+            have h_norm_nonneg : 0 ≤ P.norm := by
+              by_cases hm : m = 0
+              · subst hm; simp [TaggedPartition.norm, iSup]
+              · have hm_pos : 0 < m := Nat.pos_of_ne_zero hm
+                let i0 : Fin m := ⟨0, hm_pos⟩
+                have hd0 : 0 ≤ P.delta i0 := by
+                  unfold TaggedPartition.delta
+                  linarith [P.x_mono (Fin.castSucc_lt_succ (i := i0))]
+                exact le_trans hd0 (h_delta_le i0)
+            gcongr
+            exact_mod_cast h_card
+    -- Bound the Riemann sum by summing over k ≤ n
+    have h_delta_nonneg : ∀ i : Fin m, 0 ≤ P.delta i := fun i => by
+      unfold TaggedPartition.delta
+      linarith [P.x_mono (Fin.castSucc_lt_succ (i := i))]
+    have h_sum_nonneg : 0 ≤ P.RiemannSum (f n) := by
+      apply Finset.sum_nonneg
+      intro i _
+      apply mul_nonneg
+      · dsimp [f]; split_ifs <;> norm_num
+      · exact h_delta_nonneg i
+    rw [sub_zero, abs_of_nonneg h_sum_nonneg]
+    have h_term_le : ∀ i : Fin m,
+        f n (P.x_tag i) * P.delta i ≤
+          ∑ k ∈ Finset.range (n + 1), (if P.x_tag i = (q k : ℝ) then P.delta i else 0) := by
+      intro i
+      dsimp [f]
+      split_ifs with h_ex
+      · obtain ⟨k, hk_le, hk_eq⟩ := h_ex
+        have hk_mem : k ∈ Finset.range (n + 1) := Finset.mem_range.mpr (Nat.lt_succ_of_le hk_le)
+        rw [one_mul]
+        calc P.delta i
+            = (if P.x_tag i = (q k : ℝ) then P.delta i else 0) := by simp [hk_eq]
+          _ ≤ ∑ j ∈ Finset.range (n + 1), (if P.x_tag i = (q j : ℝ) then P.delta i else 0) := by
+              apply Finset.single_le_sum (fun j _ => by split_ifs <;> linarith [h_delta_nonneg i]) hk_mem
+      · rw [zero_mul]
+        apply Finset.sum_nonneg
+        intro j _
+        split_ifs <;> linarith [h_delta_nonneg i]
+    calc P.RiemannSum (f n)
+        ≤ ∑ i : Fin m, ∑ k ∈ Finset.range (n + 1), (if P.x_tag i = (q k : ℝ) then P.delta i else 0) :=
+          Finset.sum_le_sum (fun i _ => h_term_le i)
+      _ = ∑ k ∈ Finset.range (n + 1), ∑ i : Fin m, (if P.x_tag i = (q k : ℝ) then P.delta i else 0) :=
+          Finset.sum_comm
+      _ = ∑ k ∈ Finset.range (n + 1),
+            ∑ i ∈ Finset.univ.filter (fun i : Fin m => P.x_tag i = (q k : ℝ)), P.delta i := by
+          apply Finset.sum_congr rfl
+          intro k _
+          rw [Finset.sum_filter]
+      _ ≤ ∑ _k ∈ Finset.range (n + 1), (2 * P.norm) :=
+          Finset.sum_le_sum (fun k _ => h_tag_sum_le (q k : ℝ))
+      _ = ((n : ℝ) + 1) * (2 * P.norm) := by
+          simp [Finset.sum_const, nsmul_eq_mul, Nat.cast_add, Nat.cast_one]
+      _ ≤ ((n : ℝ) + 1) * (2 * δ) := by gcongr
+      _ = ε := by
+          dsimp [δ]
+          have h_pos : (n : ℝ) + 1 ≠ 0 := by positivity
+          field_simp
+  · -- F is not Riemann integrable on [0, 1]
+    rintro ⟨-, -, R, hR⟩
+    rw [riemann_integral_eq_iff] at hR
+    obtain ⟨δ, hδ_pos, hδ⟩ := hR (1 / 4) (by norm_num)
+    have hI : (Icc 0 1 : BoundedInterval) = Icc (Icc 0 1).a (Icc 0 1).b := by simp
+    have h01 : (Icc 0 1 : BoundedInterval).a < (Icc 0 1).b := by simp
+    obtain ⟨N, P, hP_norm⟩ := TaggedPartition.exists_norm_le (Icc 0 1) hI h01 δ hδ_pos
+    -- Construct tags on rational points in each subinterval
+    have h_rat_tag : ∀ i : Fin N, ∃ t : ℝ, (P.x i.castSucc ≤ t ∧ t ≤ P.x i.succ) ∧ F t = 1 := by
+      intro i
+      have h_lt : P.x i.castSucc < P.x i.succ := P.x_mono Fin.castSucc_lt_succ
+      obtain ⟨r, har, hrb⟩ := exists_rat_btwn h_lt
+      refine ⟨(r : ℝ), ⟨le_of_lt har, le_of_lt hrb⟩, ?_⟩
+      dsimp [F]
+      split_ifs with h
+      · rfl
+      · exact absurd ⟨r, rfl⟩ h
+    -- Construct tags on irrational points in each subinterval
+    have h_irrat_tag : ∀ i : Fin N, ∃ t : ℝ, (P.x i.castSucc ≤ t ∧ t ≤ P.x i.succ) ∧ F t = 0 := by
+      intro i
+      have h_lt : P.x i.castSucc < P.x i.succ := P.x_mono Fin.castSucc_lt_succ
+      have h_nonempty : (Set.Ioo (P.x i.castSucc) (P.x i.succ)).Nonempty :=
+        ⟨(P.x i.castSucc + P.x i.succ) / 2, by constructor <;> linarith⟩
+      obtain ⟨y, hy_mem⟩ :=
+        Dense.inter_open_nonempty dense_irrational (Set.Ioo (P.x i.castSucc) (P.x i.succ))
+          isOpen_Ioo h_nonempty
+      rw [Set.mem_inter_iff] at hy_mem
+      obtain ⟨hy_Ioo, hy_irrat⟩ := hy_mem
+      refine ⟨y, ⟨le_of_lt hy_Ioo.1, le_of_lt hy_Ioo.2⟩, ?_⟩
+      dsimp [F]
+      split_ifs with h
+      · obtain ⟨r, hr⟩ := h
+        exact absurd ⟨r, hr⟩ hy_irrat
+      · rfl
+    choose t₁ ht₁_bet ht₁_F using h_rat_tag
+    choose t₂ ht₂_bet ht₂_F using h_irrat_tag
+    let P₁ : TaggedPartition (Icc 0 1) N :=
+      { x := P.x
+        x_tag := t₁
+        x_start := P.x_start
+        x_end := P.x_end
+        x_mono := P.x_mono
+        x_tag_between := ht₁_bet }
+    let P₂ : TaggedPartition (Icc 0 1) N :=
+      { x := P.x
+        x_tag := t₂
+        x_start := P.x_start
+        x_end := P.x_end
+        x_mono := P.x_mono
+        x_tag_between := ht₂_bet }
+    have hP₁_norm : P₁.norm ≤ δ := hP_norm
+    have hP₂_norm : P₂.norm ≤ δ := hP_norm
+    have h_tele : ∀ (k : ℕ) (x : Fin (k + 1) → ℝ),
+        ∑ i : Fin k, (x i.succ - x i.castSucc) = x (Fin.last k) - x 0 := by
+      intro k
+      induction k with
+      | zero => intro x; simp
+      | succ k ih =>
+        intro x
+        rw [Fin.sum_univ_castSucc]
+        have h_prev := ih (fun i => x i.castSucc)
+        have h_cast : ∀ i : Fin k, (x i.castSucc.succ - x i.castSucc.castSucc) =
+            (x i.succ.castSucc - x i.castSucc.castSucc) := fun _ => rfl
+        simp_rw [h_cast]
+        rw [h_prev, Fin.succ_last, Fin.castSucc_zero]
+        ring
+    have h_sum_delta : ∑ i : Fin N, P.delta i = 1 := by
+      change ∑ i : Fin N, (P.x i.succ - P.x i.castSucc) = 1
+      rw [h_tele N P.x, P.x_end, P.x_start]
+      simp
+    have h_R1 : P₁.RiemannSum F = 1 := by
+      unfold TaggedPartition.RiemannSum
+      have h_eq : ∀ i : Fin N, F (P₁.x_tag i) * P₁.delta i = P.delta i := by
+        intro i
+        change F (t₁ i) * P.delta i = P.delta i
+        rw [ht₁_F i, one_mul]
+      simp_rw [h_eq]
+      exact h_sum_delta
+    have h_R2 : P₂.RiemannSum F = 0 := by
+      unfold TaggedPartition.RiemannSum
+      have h_eq : ∀ i : Fin N, F (P₂.x_tag i) * P₂.delta i = 0 := by
+        intro i
+        change F (t₂ i) * P.delta i = 0
+        rw [ht₂_F i, zero_mul]
+      simp [h_eq]
+    have h1 := hδ N P₁ hP₁_norm
+    have h2 := hδ N P₂ hP₂_norm
+    rw [h_R1] at h1
+    rw [h_R2] at h2
+    simp only [zero_sub, abs_neg] at h2
+    have h_tri : |(1 : ℝ) - 0| ≤ |1 - R| + |0 - R| := by
+      have := abs_sub_le (1 : ℝ) R 0
+      rw [abs_sub_comm R 0] at this
+      exact this
+    simp only [sub_zero, abs_one, zero_sub, abs_neg] at h_tri
+    linarith
 
 /-- Exercise 1.2.2' -/
 -- Determine whether uniform convergence of uniformly bounded Riemann integrable functions preserves Riemann integrability (true or false).
@@ -588,8 +835,126 @@ def Ex_1_2_2b : Decidable ( ∀ f: ℕ → ℝ → ℝ, ∀ F: ℝ → ℝ,
     (∃ M, ∀ n, ∀ x ∈ Set.Icc 0 1, |f n x| ≤ M) →
     TendstoUniformlyOn f F Filter.atTop (Set.Icc 0 1) →
     (∀ n, RiemannIntegrableOn (f n) (Icc 0 1)) → RiemannIntegrableOn F (Icc 0 1) ) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`, depending on whether you believe the given statement to be true or false.
-  sorry
+  apply isTrue
+  intro f F _ h_unif h_int
+  let I : BoundedInterval := BoundedInterval.Icc 0 1
+  have hI : I = Icc I.a I.b := by simp [I]
+  have h_ne : I.toSet.Nonempty := ⟨0, by simp [I, BoundedInterval.toSet]⟩
+  have h01 : I.a < I.b := by simp [I]
+  -- Helper: any tag of a tagged partition of I lies in Set.Icc 0 1, and deltas sum to 1
+  have h_tag_mem : ∀ (k : ℕ) (P : TaggedPartition I k) (i : Fin k), P.x_tag i ∈ Set.Icc (0 : ℝ) 1 := by
+    intro k P i
+    have h_zero : (0 : ℝ) = P.x 0 := by simpa [I] using P.x_start.symm
+    have h_one : (1 : ℝ) = P.x (Fin.last k) := by simpa [I] using P.x_end.symm
+    have h0_le : P.x 0 ≤ P.x i.castSucc := P.x_mono.monotone (Fin.zero_le _)
+    have h_le_last : P.x i.succ ≤ P.x (Fin.last k) := P.x_mono.monotone (Fin.le_last _)
+    have h_bet := P.x_tag_between i
+    exact ⟨by linarith, by linarith⟩
+  have h_sum_delta : ∀ (k : ℕ) (P : TaggedPartition I k), ∑ i : Fin k, P.delta i = 1 := by
+    intro k P
+    have h_tele : ∀ (n : ℕ) (x : Fin (n + 1) → ℝ),
+        ∑ i : Fin n, (x i.succ - x i.castSucc) = x (Fin.last n) - x 0 := by
+      intro n
+      induction n with
+      | zero => intro x; simp
+      | succ n ih =>
+        intro x
+        rw [Fin.sum_univ_castSucc]
+        have h_prev := ih (fun i => x i.castSucc)
+        have h_cast : ∀ i : Fin n, (x i.castSucc.succ - x i.castSucc.castSucc) =
+            (x i.succ.castSucc - x i.castSucc.castSucc) := fun _ => rfl
+        simp_rw [h_cast]
+        rw [h_prev, Fin.succ_last, Fin.castSucc_zero]
+        ring
+    change ∑ i : Fin k, (P.x i.succ - P.x i.castSucc) = 1
+    rw [h_tele k P.x, P.x_end, P.x_start]
+    simp [I]
+  have h_delta_nonneg : ∀ (k : ℕ) (P : TaggedPartition I k) (i : Fin k), 0 ≤ P.delta i := by
+    intro k P i
+    unfold TaggedPartition.delta
+    linarith [P.x_mono (Fin.castSucc_lt_succ (i := i))]
+  -- Helper: bound on |RiemannSum g - RiemannSum h| when |g - h| ≤ η on [0, 1]
+  have h_sum_diff : ∀ (g h : ℝ → ℝ) (η : ℝ) (_ : 0 ≤ η)
+      (h_diff : ∀ x ∈ Set.Icc (0 : ℝ) 1, |g x - h x| ≤ η)
+      (k : ℕ) (P : TaggedPartition I k),
+      |P.RiemannSum g - P.RiemannSum h| ≤ η := by
+    intro g h η hη h_diff k P
+    unfold TaggedPartition.RiemannSum
+    rw [← Finset.sum_sub_distrib]
+    calc |∑ i : Fin k, (g (P.x_tag i) * P.delta i - h (P.x_tag i) * P.delta i)|
+        ≤ ∑ i : Fin k, |g (P.x_tag i) * P.delta i - h (P.x_tag i) * P.delta i| :=
+          Finset.abs_sum_le_sum_abs _ _
+      _ = ∑ i : Fin k, |g (P.x_tag i) - h (P.x_tag i)| * P.delta i := by
+          apply Finset.sum_congr rfl
+          intro i _
+          rw [← sub_mul, abs_mul, abs_of_nonneg (h_delta_nonneg k P i)]
+      _ ≤ ∑ i : Fin k, η * P.delta i := by
+          apply Finset.sum_le_sum
+          intro i _
+          exact mul_le_mul_of_nonneg_right (h_diff _ (h_tag_mem k P i)) (h_delta_nonneg k P i)
+      _ = η * ∑ i : Fin k, P.delta i := by rw [← Finset.mul_sum]
+      _ = η := by rw [h_sum_delta k P, mul_one]
+  -- Let R_n be the Riemann integral of f n on I, and show (R_n) is Cauchy
+  let Rseq : ℕ → ℝ := fun n => riemannIntegral (f n) I
+  rw [Metric.tendstoUniformlyOn_iff] at h_unif
+  have h_cauchy : CauchySeq Rseq := by
+    rw [Metric.cauchySeq_iff]
+    intro ε hε
+    have h_ev := h_unif (ε / 5) (by linarith)
+    rw [Filter.eventually_atTop] at h_ev
+    obtain ⟨N, hN⟩ := h_ev
+    use N
+    intro m hm n hn
+    have h_mn_bound : ∀ x ∈ Set.Icc (0 : ℝ) 1, |f m x - f n x| ≤ 2 * (ε / 5) := by
+      intro x hx
+      have hm_x : |f m x - F x| < ε / 5 := by
+        simpa [Real.dist_eq, abs_sub_comm] using hN m hm x hx
+      have hn_x : |f n x - F x| < ε / 5 := by
+        simpa [Real.dist_eq, abs_sub_comm] using hN n hn x hx
+      have h_tri := abs_sub_le (f m x) (F x) (f n x)
+      rw [abs_sub_comm (F x) (f n x)] at h_tri
+      linarith
+    have hm_int := riemann_integral_of_integrable (h_int m)
+    have hn_int := riemann_integral_of_integrable (h_int n)
+    rw [riemann_integral_eq_iff] at hm_int hn_int
+    obtain ⟨δm, hδm, hδm_bound⟩ := hm_int (ε / 5) (by linarith)
+    obtain ⟨δn, hδn, hδn_bound⟩ := hn_int (ε / 5) (by linarith)
+    obtain ⟨k, P, hP_norm⟩ :=
+      TaggedPartition.exists_norm_le I hI h01 (min δm δn) (lt_min hδm hδn)
+    have hPm : |Rseq m - P.RiemannSum (f m)| ≤ ε / 5 := by
+      rw [abs_sub_comm]
+      exact hδm_bound k P (le_trans hP_norm (min_le_left _ _))
+    have hPn : |P.RiemannSum (f n) - Rseq n| ≤ ε / 5 :=
+      hδn_bound k P (le_trans hP_norm (min_le_right _ _))
+    have h_diff_sum := h_sum_diff (f m) (f n) (2 * (ε / 5)) (by linarith) h_mn_bound k P
+    rw [Real.dist_eq]
+    have h1 := abs_sub_le (Rseq m) (P.RiemannSum (f m)) (Rseq n)
+    have h2 := abs_sub_le (P.RiemannSum (f m)) (P.RiemannSum (f n)) (Rseq n)
+    linarith
+  -- By completeness of ℝ, Rseq converges to some R
+  obtain ⟨R, hR_lim⟩ := cauchySeq_tendsto_of_complete h_cauchy
+  refine ⟨hI, h_ne, R, ?_⟩
+  rw [riemann_integral_eq_iff]
+  intro ε hε
+  have h_ev1 : ∀ᶠ n in Filter.atTop, |Rseq n - R| < ε / 3 := by
+    rw [Metric.tendsto_atTop] at hR_lim
+    simpa [Real.dist_eq] using hR_lim (ε / 3) (by linarith)
+  have h_ev2 : ∀ᶠ n in Filter.atTop, ∀ x ∈ Set.Icc (0 : ℝ) 1, |F x - f n x| < ε / 3 := by
+    filter_upwards [h_unif (ε / 3) (by linarith)] with n hn x hx
+    simpa [Real.dist_eq] using hn x hx
+  obtain ⟨n, hn1, hn2⟩ := (h_ev1.and h_ev2).exists
+  have hn_int := riemann_integral_of_integrable (h_int n)
+  rw [riemann_integral_eq_iff] at hn_int
+  obtain ⟨δ, hδ, hδ_bound⟩ := hn_int (ε / 3) (by linarith)
+  refine ⟨δ, hδ, fun k P hP_norm => ?_⟩
+  have h_diff_F : |P.RiemannSum F - P.RiemannSum (f n)| ≤ ε / 3 :=
+    h_sum_diff F (f n) (ε / 3) (by linarith) (fun x hx => le_of_lt (hn2 x hx)) k P
+  have h_fn : |P.RiemannSum (f n) - Rseq n| ≤ ε / 3 := hδ_bound k P hP_norm
+  have h_tri1 := abs_sub_le (P.RiemannSum F) (P.RiemannSum (f n)) R
+  have h_tri2 := abs_sub_le (P.RiemannSum (f n)) (Rseq n) R
+  linarith
 
 -- The Jordan outer measure equals the infimum of sums of box volumes over all finite box covers.
 theorem Jordan_outer_eq {d:ℕ} {E: Set (EuclideanSpace' d)} (hE: Bornology.IsBounded E) : Jordan_outer_measure E = sInf (((fun S: Finset (Box d) ↦ ∑ B ∈ S, |B|ᵥ)) '' { S | E ⊆ ⋃ B ∈ S, B.toSet }) := by
@@ -1487,7 +1852,98 @@ theorem Lebesgue_outer_measure_le_Jordan {d:ℕ} {E: Set (EuclideanSpace' d)} (h
 /-- Example 1.2.1.  With the junk value conventions of this companion, the Jordan outer measure of the rationals is zero rather than infinite (I think). -/
 -- The Jordan outer measure of the rationals in a bounded interval equals the interval length.
 example {R:ℝ} (hR: 0 < R) : Jordan_outer_measure (Real.equiv_EuclideanSpace' '' (Set.Icc (-R) R ∩ Set.range (fun q:ℚ ↦ (q:ℝ)))) = 2*R := by
-  sorry
+  -- [Exercise solution]
+  let Q : Set ℝ := Set.Icc (-R) R ∩ Set.range (fun q : ℚ => (q : ℝ))
+  -- Q is bounded since Q ⊆ [-R, R]
+  have hQ_bounded : Bornology.IsBounded Q :=
+    (Metric.isBounded_Icc (a := -R) (b := R)).subset Set.inter_subset_left
+  -- Its image in EuclideanSpace' 1 is also bounded
+  have himg_bounded : Bornology.IsBounded (Real.equiv_EuclideanSpace' '' Q) := by
+    obtain ⟨c, hc⟩ := (Metric.isBounded_iff_subset_ball 0).mp hQ_bounded
+    rw [Metric.isBounded_iff_subset_ball 0]
+    use c
+    intro v hv
+    obtain ⟨x, hx, rfl⟩ := hv
+    have hx_ball : x ∈ Metric.ball 0 c := hc hx
+    rw [Metric.mem_ball, dist_zero_right] at hx_ball ⊢
+    have h_norm_eq : ‖Real.equiv_EuclideanSpace' x‖ = |x| := by
+      simp [Real.equiv_EuclideanSpace', EuclideanSpace'.equiv_Real]
+      rw [PiLp.norm_eq_of_L2]
+      simp
+      exact Real.sqrt_sq_eq_abs x
+    rw [h_norm_eq]
+    exact hx_ball
+  -- By Exercise 1.1.18 (1), Jordan outer measure agrees with that of the closure
+  have h_outer_eq :
+      Jordan_outer_measure (closure (Real.equiv_EuclideanSpace' '' Q)) =
+        Jordan_outer_measure (Real.equiv_EuclideanSpace' '' Q) :=
+    JordanMeasurable.outer_measure_of_closure himg_bounded
+  -- Show closure Q = [-R, R] by density of ℚ in ℝ
+  have h_closure_Q : closure Q = Set.Icc (-R) R := by
+    apply Set.Subset.antisymm
+    · exact closure_minimal Set.inter_subset_left isClosed_Icc
+    · intro x hx
+      rw [Metric.mem_closure_iff]
+      intro ε hε
+      let a := max (-R) (x - ε / 2)
+      let b := min R (x + ε / 2)
+      have ha : -R ≤ a := le_max_left _ _
+      have hb : b ≤ R := min_le_left _ _
+      have hab : a < b := by
+        dsimp [a, b]
+        apply max_lt
+        · apply lt_min <;> linarith [hx.1]
+        · apply lt_min <;> linarith [hx.2]
+      obtain ⟨r, har, hrb⟩ := exists_rat_btwn hab
+      refine ⟨(r : ℝ), ⟨⟨by linarith, by linarith⟩, ⟨r, rfl⟩⟩, ?_⟩
+      rw [Real.dist_eq, abs_sub_lt_iff]
+      have har' : x - ε / 2 < (r : ℝ) := lt_of_le_of_lt (le_max_right _ _) har
+      have hrb' : (r : ℝ) < x + ε / 2 := lt_of_lt_of_le hrb (min_le_right _ _)
+      constructor <;> linarith
+  -- Package Real.equiv_EuclideanSpace' as a homeomorphism so it commutes with closure
+  have h_image_closure :
+      Real.equiv_EuclideanSpace' '' closure Q =
+        closure (Real.equiv_EuclideanSpace' '' Q) := by
+    classical
+    have hf_cont : Continuous (fun x : ℝ => Real.equiv_EuclideanSpace' x) := by
+      show Continuous (fun x : ℝ => WithLp.toLp 2 (fun _ : Fin 1 => x))
+      exact continuous_induced_rng.mpr (continuous_pi (fun _ => continuous_id))
+    have hg_cont : Continuous (fun x : EuclideanSpace' 1 => EuclideanSpace'.equiv_Real x) :=
+      PiLp.continuous_apply 2 (fun _ : Fin 1 => ℝ) ⟨0, by decide⟩
+    let e : ℝ ≃ₜ EuclideanSpace' 1 :=
+      { toEquiv := Real.equiv_EuclideanSpace'
+        continuous_toFun := hf_cont
+        continuous_invFun := hg_cont }
+    exact e.image_closure Q
+  -- Compute the Jordan outer measure of the image of [-R, R] as a 1D box
+  have h_Icc_outer :
+      Jordan_outer_measure (Real.equiv_EuclideanSpace' '' Set.Icc (-R) R) = 2 * R := by
+    have h_eq_box :
+        Real.equiv_EuclideanSpace' '' Set.Icc (-R) R =
+          (BoundedInterval.Icc (-R) R : Box 1).toSet := by
+      rw [BoundedInterval.coe_of_box]
+      simp [BoundedInterval.set_Icc]
+    rw [h_eq_box]
+    let B : Box 1 := BoundedInterval.Icc (-R) R
+    have hB_elem : IsElementary B.toSet := IsElementary.box B
+    have h_outer_eq_measure : Jordan_outer_measure B.toSet = hB_elem.measure := by
+      apply le_antisymm
+      · exact Jordan_outer_le hB_elem (Set.Subset.refl B.toSet)
+      · unfold Jordan_outer_measure
+        apply le_csInf
+        · exact ⟨hB_elem.measure, B.toSet, hB_elem, Set.Subset.refl B.toSet, rfl⟩
+        · intro m hm
+          obtain ⟨A, hA, hB_sub_A, rfl⟩ := hm
+          exact IsElementary.measure_mono hB_elem hA hB_sub_A
+    rw [h_outer_eq_measure, IsElementary.measure_of_box B]
+    simp [Box.volume, B, BoundedInterval.length, BoundedInterval.a, BoundedInterval.b]
+    rw [max_eq_left (by linarith)]
+    ring
+  calc Jordan_outer_measure (Real.equiv_EuclideanSpace' '' Q)
+      = Jordan_outer_measure (closure (Real.equiv_EuclideanSpace' '' Q)) := h_outer_eq.symm
+    _ = Jordan_outer_measure (Real.equiv_EuclideanSpace' '' closure Q) := by rw [h_image_closure]
+    _ = Jordan_outer_measure (Real.equiv_EuclideanSpace' '' Set.Icc (-R) R) := by rw [h_closure_Q]
+    _ = 2 * R := h_Icc_outer
 
 -- Any countable set (in positive dimension) has Lebesgue outer measure zero.
 theorem Countable.Lebesgue_measure {d:ℕ} (hd : 0 < d) {E: Set (EuclideanSpace' d)} (hE: E.Countable) : Lebesgue_outer_measure E = 0 := by

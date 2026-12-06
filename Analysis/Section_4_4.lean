@@ -26,10 +26,24 @@ Users of the companion who have completed the exercises in this section are welc
 
 /-- Proposition 4.4.1 (Interspersing of integers by rationals) / Exercise 4.4.1 -/
 theorem Rat.between_int (x:ℚ) : ∃! n:ℤ, n ≤ x ∧ x < n+1 := by
-  sorry
+  -- [Exercise solution]
+  use ⌊x⌋
+  constructor
+  . exact ⟨Int.floor_le x, Int.lt_floor_add_one x⟩
+  . intro m ⟨hm1, hm2⟩
+    have h1 : (m : ℚ) < (⌊x⌋ : ℚ) + 1 := lt_of_le_of_lt hm1 (Int.lt_floor_add_one x)
+    have h2 : (⌊x⌋ : ℚ) < (m : ℚ) + 1 := lt_of_le_of_lt (Int.floor_le x) hm2
+    norm_cast at h1 h2
+    omega
 
 theorem Nat.exists_gt (x:ℚ) : ∃ n:ℕ, n > x := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨m, ⟨_, hm2⟩, -⟩ := Rat.between_int x
+  use (m + 1).toNat
+  have hle : (m + 1 : ℚ) ≤ ((m + 1).toNat : ℚ) := by
+    norm_cast
+    exact Int.self_le_toNat (m + 1)
+  linarith
 
 /-- Proposition 4.4.3 (Interspersing of rationals) -/
 theorem Rat.exists_between_rat {x y:ℚ} (h: x < y) : ∃ z:ℚ, x < z ∧ z < y := by
@@ -46,26 +60,72 @@ theorem Rat.exists_between_rat {x y:ℚ} (h: x < y) : ∃ z:ℚ, x < z ∧ z < y
 
 /-- Exercise 4.4.2 (a) -/
 theorem Nat.no_infinite_descent : ¬ ∃ a:ℕ → ℕ, ∀ n, a (n+1) < a n := by
-  sorry
+  -- [Exercise solution]
+  intro ⟨a, ha⟩
+  have hbound (n : ℕ) : a n + n ≤ a 0 := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      have hlt : a (n + 1) < a n := ha n
+      omega
+  have hcontra := hbound (a 0 + 1)
+  omega
 
 /-- Exercise 4.4.2 (b) -/
 def Int.infinite_descent : Decidable (∃ a:ℕ → ℤ, ∀ n, a (n+1) < a n) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isTrue
+  use fun n ↦ -(n : ℤ)
+  intro n
+  dsimp
+  omega
 
 /-- Exercise 4.4.2 (b') -/
 def Rat.pos_infinite_descent : Decidable (∃ a:ℕ → {x: ℚ // 0 < x}, ∀ n, a (n+1) < a n) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isTrue
+  use fun n ↦ ⟨1 / ((n : ℚ) + 1), by positivity⟩
+  intro n
+  change (1 : ℚ) / (((n + 1 : ℕ) : ℚ) + 1) < 1 / ((n : ℚ) + 1)
+  apply one_div_lt_one_div_of_lt (by positivity)
+  push_cast
+  linarith
 
 #check even_iff_exists_two_mul
 #check odd_iff_exists_bit1
 
 theorem Nat.even_or_odd'' (n:ℕ) : Even n ∨ Odd n := by
-  sorry
+  -- [Exercise solution]
+  induction n with
+  | zero =>
+    left
+    rw [even_iff_exists_two_mul]
+    use 0
+    rfl
+  | succ n ih =>
+    obtain hn | hn := ih
+    . right
+      rw [even_iff_exists_two_mul] at hn
+      obtain ⟨k, rfl⟩ := hn
+      rw [odd_iff_exists_bit1]
+      use k
+    . left
+      rw [odd_iff_exists_bit1] at hn
+      obtain ⟨k, rfl⟩ := hn
+      rw [even_iff_exists_two_mul]
+      use k + 1
+      ring
 
 theorem Nat.not_even_and_odd (n:ℕ) : ¬ (Even n ∧ Odd n) := by
-  sorry
+  -- [Exercise solution]
+  intro ⟨heven, hodd⟩
+  rw [even_iff_exists_two_mul] at heven
+  rw [odd_iff_exists_bit1] at hodd
+  obtain ⟨k, hk⟩ := heven
+  obtain ⟨m, hm⟩ := hodd
+  omega
 
 #check Nat.rec
 
@@ -93,10 +153,17 @@ theorem Rat.not_exist_sqrt_two : ¬ ∃ x:ℚ, x^2 = 2 := by
       choose q hpos hq using hPp.2
       have : q^2 = 2 * k^2 := by linarith
       use q; constructor
-      . sorry
+      . -- [Exercise solution]
+        have hk : k > 0 := by linarith [hPp.1]
+        by_contra! hle
+        nlinarith
       exact ⟨ hpos, k, by linarith [hPp.1], this ⟩
     have h1 : Odd (p^2) := by
-      sorry
+      -- [Exercise solution]
+      rw [odd_iff_exists_bit1] at hp ⊢
+      obtain ⟨k, rfl⟩ := hp
+      use 2 * k^2 + 2 * k
+      ring
     have h2 : Even (p^2) := by
       choose q hpos hq using hPp.2
       rw [even_iff_exists_two_mul]

@@ -96,21 +96,47 @@ example : ¬ ∃ m:ℤ, ∀ n:ℤ, m > n := by
 
 /-- Exercise A.5.1 -/
 def Exercise_A_5_1a : Decidable (∀ x > (0:ℝ), ∀ y > (0:ℝ), y^2 = x ) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isFalse
+  intro h
+  have h1 : (2:ℝ)^2 = 1 := h 1 (by norm_num) 2 (by norm_num)
+  norm_num at h1
 
 def Exercise_A_5_1b : Decidable (∃ x > (0:ℝ), ∀ y > (0:ℝ), y^2 = x ) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isFalse
+  intro h
+  obtain ⟨x, hx, hy⟩ := h
+  have h1 : (x + 1)^2 = x := hy (x + 1) (by linarith)
+  nlinarith
 
 def Exercise_A_5_1c : Decidable (∃ x > (0:ℝ), ∃ y > (0:ℝ), y^2 = x ) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isTrue
+  use 1
+  constructor
+  . norm_num
+  use 1
+  norm_num
 
 def Exercise_A_5_1d : Decidable (∀ y > (0:ℝ), ∃ x > (0:ℝ), y^2 = x ) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isTrue
+  intro y hy
+  use y^2
+  constructor
+  . positivity
+  rfl
 
 def Exercise_A_5_1e : Decidable (∃ y > (0:ℝ), ∀ x > (0:ℝ), y^2 = x ) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isFalse
+  intro h
+  obtain ⟨y, hy, hx⟩ := h
+  have h1 : y^2 = y^2 + 1 := hx (y^2 + 1) (by positivity)
+  linarith

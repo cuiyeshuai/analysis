@@ -355,7 +355,85 @@ theorem LebesgueMeasurable.nonmeasurable : ∃ E : Set (EuclideanSpace' 1), E �
 
 /-- Exercise 1.2.26 (Outer measure is not finitely additive). -/
 example : ∃ E F : Set (EuclideanSpace' 1), E ∩ F = ∅ ∧ Bornology.IsBounded E ∧ Bornology.IsBounded F ∧ Lebesgue_outer_measure (E ∪ F) ≠ Lebesgue_outer_measure E + Lebesgue_outer_measure F := by
-  sorry
+  -- [Exercise solution]
+  let V : Set (EuclideanSpace' 1) := Real.equiv_EuclideanSpace' '' VitaliSet
+  have hV_nonmeas : ¬ LebesgueMeasurable V := VitaliSet.nonmeasurable
+  have h_caratheodory := (LebesgueMeasurable.caratheodory V).out 1 3
+  rw [h_caratheodory] at hV_nonmeas
+  obtain ⟨B, hB⟩ := not_forall.mp hV_nonmeas
+  refine ⟨B.toSet ∩ V, B.toSet \ V, ?_, ?_, ?_, ?_⟩
+  · ext x
+    simp only [Set.mem_inter_iff, Set.mem_sdiff, Set.mem_empty_iff_false, iff_false]
+    rintro ⟨⟨_, hxV⟩, ⟨_, hxnV⟩⟩
+    exact hxnV hxV
+  · exact (IsElementary.box B).isBounded.subset Set.inter_subset_left
+  · exact (IsElementary.box B).isBounded.subset Set.sdiff_subset
+  · rw [Set.inter_union_sdiff]
+    exact hB
 
 /-- Exercise 1.2.27 (Projections of measurable sets need not be measurable) -/
-example : ∃ E : Set (EuclideanSpace' 2), LebesgueMeasurable E ∧ ¬ LebesgueMeasurable ((fun x ↦ Real.equiv_EuclideanSpace' (x 0: ℝ)) '' E) := by sorry
+example : ∃ E : Set (EuclideanSpace' 2), LebesgueMeasurable E ∧ ¬ LebesgueMeasurable ((fun x ↦ Real.equiv_EuclideanSpace' (x 0: ℝ)) '' E) := by
+  -- [Exercise solution]
+  let E : Set (EuclideanSpace' 2) := { x | x 0 ∈ VitaliSet ∧ x 1 = 0 }
+  refine ⟨E, ?_, ?_⟩
+  · -- Show E is a null set, hence Lebesgue measurable
+    apply IsNull.measurable
+    have h_le_eps : ∀ ε : ℝ, 0 < ε → Lebesgue_outer_measure E ≤ (ε : EReal) := by
+      intro ε hε
+      let B : Box 2 := ⟨![BoundedInterval.Icc 0 1, BoundedInterval.Icc (-ε / 2) (ε / 2)]⟩
+      have hE_sub : E ⊆ B.toSet := by
+        intro x hx i
+        fin_cases i
+        · exact VitaliSet_subset_unit_interval hx.1
+        · have hx1 : x ⟨1, by omega⟩ = 0 := hx.2
+          change x ⟨1, by omega⟩ ∈ (BoundedInterval.Icc (-ε / 2) (ε / 2) : Set ℝ)
+          rw [hx1, BoundedInterval.set_Icc, Set.mem_Icc]
+          constructor <;> linarith
+      have hB_meas : Lebesgue_outer_measure B.toSet = (B.volume : EReal) := by
+        have hElem : IsElementary B.toSet := IsElementary.box B
+        rw [Lebesgue_outer_measure.elementary _ hElem, IsElementary.measure_of_box]
+      have hB_vol : B.volume = ε := by
+        simp only [B, Box.volume, Fin.prod_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
+          BoundedInterval.length, BoundedInterval.b, BoundedInterval.a]
+        rw [max_eq_left (by norm_num : (0 : ℝ) ≤ 1 - 0)]
+        rw [max_eq_left (by linarith : (0 : ℝ) ≤ ε / 2 - -ε / 2)]
+        ring
+      calc Lebesgue_outer_measure E
+          ≤ Lebesgue_outer_measure B.toSet := Lebesgue_outer_measure.mono hE_sub
+        _ = (B.volume : EReal) := hB_meas
+        _ = (ε : EReal) := by rw [hB_vol]
+    have h_nonneg : 0 ≤ Lebesgue_outer_measure E := Lebesgue_outer_measure.nonneg E
+    cases h_eq : Lebesgue_outer_measure E with
+    | bot =>
+      rw [h_eq] at h_nonneg
+      exact absurd h_nonneg (not_le.mpr EReal.bot_lt_zero)
+    | top =>
+      have h1 := h_le_eps 1 one_pos
+      rw [h_eq] at h1
+      exact absurd h1 (not_le.mpr (EReal.coe_lt_top 1))
+    | coe r =>
+      have hr_nonneg : 0 ≤ r := by
+        rw [h_eq] at h_nonneg
+        exact EReal.coe_nonneg.mp h_nonneg
+      have hr_nonpos : r ≤ 0 := by
+        by_contra hr_pos
+        have hr_gt : 0 < r := not_le.mp hr_pos
+        have h_half := h_le_eps (r / 2) (half_pos hr_gt)
+        rw [h_eq, EReal.coe_le_coe_iff] at h_half
+        linarith
+      have hr_zero : r = 0 := le_antisymm hr_nonpos hr_nonneg
+      change Lebesgue_outer_measure E = 0
+      rw [h_eq, hr_zero]
+      rfl
+  · -- The projection of E onto the first coordinate is VitaliSet (in EuclideanSpace' 1)
+    have h_proj : (fun x : EuclideanSpace' 2 ↦ Real.equiv_EuclideanSpace' (x 0 : ℝ)) '' E =
+        Real.equiv_EuclideanSpace' '' VitaliSet := by
+      ext z
+      simp only [Set.mem_image, E, Set.mem_ofPred_eq]
+      constructor
+      · rintro ⟨x, ⟨hx0, _⟩, rfl⟩
+        exact ⟨x 0, hx0, rfl⟩
+      · rintro ⟨v, hv, rfl⟩
+        refine ⟨.toLp 2 ![v, 0], ⟨hv, rfl⟩, rfl⟩
+    rw [h_proj]
+    exact VitaliSet.nonmeasurable

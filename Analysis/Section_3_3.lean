@@ -225,7 +225,11 @@ example : (fun x:ℝ ↦ (x:ℝ)) ≠ (fun x:ℝ ↦ |(x:ℝ)|) := by
 abbrev SetTheory.Set.f_3_3_11 (X:Set) : Function (∅:Set) X :=
   Function.mk (fun _ _ ↦ True) (by intro ⟨ x, hx ⟩; simp at hx)
 
-theorem SetTheory.Set.empty_function_unique {X: Set} (f g: Function (∅:Set) X) : f = g := by sorry
+theorem SetTheory.Set.empty_function_unique {X: Set} (f g: Function (∅:Set) X) : f = g := by
+  -- [Exercise solution]
+  rw [Function.eq_iff]
+  intro ⟨x, hx⟩
+  exact absurd hx (SetTheory.Set.not_mem_empty x)
 
 /-- Definition 3.3.13 (Composition) -/
 noncomputable abbrev Function.comp {X Y Z: Set} (g: Function Y Z) (f: Function X Y) :
@@ -418,87 +422,241 @@ theorem Function.inverse_eq {X Y: Set} [Nonempty X] {f: Function X Y} (h: f.bije
   Exercise 3.3.1.  Although a proof operating directly on functions would be shorter,
   the spirit of the exercise is to show these using the {name}`Function.eq_iff` definition.
 -/
-theorem Function.refl {X Y:Set} (f: Function X Y) : f = f := by sorry
+theorem Function.refl {X Y:Set} (f: Function X Y) : f = f := by
+  -- [Exercise solution]
+  rw [Function.eq_iff]
+  intro x
+  rfl
 
-theorem Function.symm {X Y:Set} (f g: Function X Y) : f = g ↔ g = f := by sorry
+theorem Function.symm {X Y:Set} (f g: Function X Y) : f = g ↔ g = f := by
+  -- [Exercise solution]
+  rw [Function.eq_iff, Function.eq_iff]
+  constructor
+  · intro h x
+    exact (h x).symm
+  · intro h x
+    exact (h x).symm
 
-theorem Function.trans {X Y:Set} {f g h: Function X Y} (hfg: f = g) (hgh: g = h) : f = h := by sorry
+theorem Function.trans {X Y:Set} {f g h: Function X Y} (hfg: f = g) (hgh: g = h) : f = h := by
+  -- [Exercise solution]
+  rw [Function.eq_iff] at hfg hgh ⊢
+  intro x
+  rw [hfg x, hgh x]
 
 theorem Function.comp_congr {X Y Z:Set} {f f': Function X Y} (hff': f = f') {g g': Function Y Z}
-  (hgg': g = g') : g ○ f = g' ○ f' := by sorry
+  (hgg': g = g') : g ○ f = g' ○ f' := by
+  -- [Exercise solution]
+  rw [Function.eq_iff] at hff' hgg' ⊢
+  intro x
+  rw [Function.comp_eval, Function.comp_eval, hff' x, hgg' (f' x)]
 
 /-- Exercise 3.3.2 -/
 theorem Function.comp_of_inj {X Y Z:Set} {f: Function X Y} {g : Function Y Z} (hf: f.one_to_one)
-  (hg: g.one_to_one) : (g ○ f).one_to_one := by sorry
+  (hg: g.one_to_one) : (g ○ f).one_to_one := by
+  -- [Exercise solution]
+  rw [Function.one_to_one_iff] at hf hg ⊢
+  intro x x' h
+  rw [Function.comp_eval, Function.comp_eval] at h
+  apply hf
+  apply hg
+  exact h
 
 theorem Function.comp_of_surj {X Y Z:Set} {f: Function X Y} {g : Function Y Z} (hf: f.onto)
-  (hg: g.onto) : (g ○ f).onto := by sorry
+  (hg: g.onto) : (g ○ f).onto := by
+  -- [Exercise solution]
+  intro z
+  obtain ⟨y, hy⟩ := hg z
+  obtain ⟨x, hx⟩ := hf y
+  use x
+  rw [Function.comp_eval, hx, hy]
 
 /--
   Exercise 3.3.3 - fill in the sorrys in the statements in a reasonable fashion.
 -/
-theorem empty_function_one_to_one_iff (X: Set) (f: Function ∅ X) : f.one_to_one ↔ sorry := by sorry
+theorem empty_function_one_to_one_iff (X: Set) (f: Function ∅ X) : f.one_to_one ↔ True := by
+  -- [Exercise solution]
+  constructor
+  · intro _
+    trivial
+  · intro _ ⟨x, hx⟩
+    exact absurd hx (SetTheory.Set.not_mem_empty x)
 
-theorem empty_function_onto_iff (X: Set) (f: Function ∅ X) : f.onto ↔ sorry := by sorry
+theorem empty_function_onto_iff (X: Set) (f: Function ∅ X) : f.onto ↔ X = ∅ := by
+  -- [Exercise solution]
+  constructor
+  · intro h
+    by_contra hX
+    obtain ⟨y, hy⟩ := SetTheory.Set.nonempty_def hX
+    obtain ⟨⟨x, hx⟩, _⟩ := h ⟨y, hy⟩
+    exact SetTheory.Set.not_mem_empty x hx
+  · intro hX ⟨y, hy⟩
+    rw [hX] at hy
+    exact absurd hy (SetTheory.Set.not_mem_empty y)
 
-theorem empty_function_bijective_iff (X: Set) (f: Function ∅ X) : f.bijective ↔ sorry:= by sorry
+theorem empty_function_bijective_iff (X: Set) (f: Function ∅ X) : f.bijective ↔ X = ∅ := by
+  -- [Exercise solution]
+  rw [Function.bijective, empty_function_one_to_one_iff, true_and]
+  exact empty_function_onto_iff X f
 
 /--
   Exercise 3.3.4.
 -/
 theorem Function.comp_cancel_left {X Y Z:Set} {f f': Function X Y} {g : Function Y Z}
-  (heq : g ○ f = g ○ f') (hg: g.one_to_one) : f = f' := by sorry
+  (heq : g ○ f = g ○ f') (hg: g.one_to_one) : f = f' := by
+  -- [Exercise solution]
+  rw [Function.eq_iff] at heq ⊢
+  rw [Function.one_to_one_iff] at hg
+  intro x
+  apply hg
+  have h := heq x
+  simpa [Function.comp_eval] using h
 
 theorem Function.comp_cancel_right {X Y Z:Set} {f: Function X Y} {g g': Function Y Z}
-  (heq : g ○ f = g' ○ f) (hf: f.onto) : g = g' := by sorry
+  (heq : g ○ f = g' ○ f) (hf: f.onto) : g = g' := by
+  -- [Exercise solution]
+  rw [Function.eq_iff] at heq ⊢
+  intro y
+  obtain ⟨x, hx⟩ := hf y
+  have h := heq x
+  rw [Function.comp_eval, Function.comp_eval, hx] at h
+  exact h
 
 def Function.comp_cancel_left_without_hg : Decidable (∀ (X Y Z:Set) (f f': Function X Y) (g : Function Y Z) (heq : g ○ f = g ○ f'), f = f') := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isFalse
+  intro h
+  let f : Function Nat Nat := Function.mk_fn (fun _ ↦ (0 : Nat))
+  let f' : Function Nat Nat := Function.mk_fn (fun _ ↦ (1 : Nat))
+  let g : Function Nat Nat := Function.mk_fn (fun _ ↦ (0 : Nat))
+  have heq : g ○ f = g ○ f' := by
+    rw [Function.eq_iff]
+    intro x
+    simp [g]
+  have hff' := h Nat Nat Nat f f' g heq
+  rw [Function.eq_iff] at hff'
+  have h0 := hff' 0
+  simp [f, f'] at h0
 
 def Function.comp_cancel_right_without_hg : Decidable (∀ (X Y Z:Set) (f: Function X Y) (g g': Function Y Z) (heq : g ○ f = g' ○ f), g = g') := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isFalse
+  intro h
+  let f : Function (∅:Set) Nat := SetTheory.Set.f_3_3_11 Nat
+  let g : Function Nat Nat := Function.mk_fn (fun _ ↦ (0 : Nat))
+  let g' : Function Nat Nat := Function.mk_fn (fun _ ↦ (1 : Nat))
+  have heq : g ○ f = g' ○ f := SetTheory.Set.empty_function_unique _ _
+  have hgg' := h ∅ Nat Nat f g g' heq
+  rw [Function.eq_iff] at hgg'
+  have h0 := hgg' 0
+  simp [g, g'] at h0
 
 /--
   Exercise 3.3.5.
 -/
 theorem Function.comp_injective {X Y Z:Set} {f: Function X Y} {g : Function Y Z} (hinj :
-    (g ○ f).one_to_one) : f.one_to_one := by sorry
+    (g ○ f).one_to_one) : f.one_to_one := by
+  -- [Exercise solution]
+  rw [Function.one_to_one_iff] at hinj ⊢
+  intro x x' h
+  apply hinj
+  rw [Function.comp_eval, Function.comp_eval, h]
 
 theorem Function.comp_surjective {X Y Z:Set} {f: Function X Y} {g : Function Y Z} (hsurj :
-    (g ○ f).onto) : g.onto := by sorry
+    (g ○ f).onto) : g.onto := by
+  -- [Exercise solution]
+  intro z
+  obtain ⟨x, hx⟩ := hsurj z
+  use f x
+  rw [←Function.comp_eval]
+  exact hx
 
 def Function.comp_injective' : Decidable (∀ (X Y Z:Set) (f: Function X Y) (g : Function Y Z) (hinj :
     (g ○ f).one_to_one), g.one_to_one) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isFalse
+  intro h
+  let f : Function (∅:Set) Nat := SetTheory.Set.f_3_3_11 Nat
+  let g : Function Nat Nat := Function.mk_fn (fun _ ↦ (0 : Nat))
+  have hinj : (g ○ f).one_to_one := (empty_function_one_to_one_iff Nat (g ○ f)).mpr trivial
+  have hg := h ∅ Nat Nat f g hinj
+  rw [Function.one_to_one_iff] at hg
+  have h01 := hg 0 1 (by simp [g])
+  simp at h01
 
 def Function.comp_surjective' : Decidable (∀ (X Y Z:Set) (f: Function X Y) (g : Function Y Z) (hsurj :
     (g ○ f).onto), f.onto) := by
+  -- [Exercise solution]
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isFalse
+  intro h
+  let Z : Set := {(0:Object)}
+  let f : Function Nat Nat := Function.mk_fn (fun _ ↦ (0 : Nat))
+  let g : Function Nat Z := Function.mk_fn (fun _ ↦ ⟨(0:Object), by simp [Z]⟩)
+  have hsurj : (g ○ f).onto := by
+    intro ⟨z, hz⟩
+    simp [Z] at hz
+    use 0
+    ext
+    simp [g, hz]
+  have hf := h Nat Nat Z f g hsurj
+  obtain ⟨x, hx⟩ := hf 1
+  simp [f] at hx
 
 /-- Exercise 3.3.6 -/
 theorem Function.inverse_comp_self {X Y: Set} {f: Function X Y} (h: f.bijective) (x: X) :
-    (f.inverse h) (f x) = x := by sorry
+    (f.inverse h) (f x) = x := by
+  -- [Exercise solution]
+  symm
+  rw [Function.inverse_eval]
 
 theorem Function.self_comp_inverse {X Y: Set} {f: Function X Y} (h: f.bijective) (y: Y) :
-    f ((f.inverse h) y) = y := by sorry
+    f ((f.inverse h) y) = y := by
+  -- [Exercise solution]
+  rw [←Function.inverse_eval h y ((f.inverse h) y)]
 
 theorem Function.inverse_bijective {X Y: Set} {f: Function X Y} (h: f.bijective) :
-    (f.inverse h).bijective := by sorry
+    (f.inverse h).bijective := by
+  -- [Exercise solution]
+  constructor
+  · rw [Function.one_to_one_iff]
+    intro y y' hy
+    have h1 := Function.self_comp_inverse h y
+    have h2 := Function.self_comp_inverse h y'
+    rw [hy, h2] at h1
+    exact h1.symm
+  · intro x
+    use f x
+    exact Function.inverse_comp_self h x
 
 theorem Function.inverse_inverse {X Y: Set} {f: Function X Y} (h: f.bijective) :
-    (f.inverse h).inverse (f.inverse_bijective h) = f := by sorry
+    (f.inverse h).inverse (f.inverse_bijective h) = f := by
+  -- [Exercise solution]
+  rw [Function.eq_iff]
+  intro x
+  symm
+  rw [Function.inverse_eval]
+  exact Function.inverse_comp_self h x
 
 /-- Exercise 3.3.7 -/
 theorem Function.comp_bijective {X Y Z:Set} {f: Function X Y} {g : Function Y Z} (hf: f.bijective)
-  (hg: g.bijective) : (g ○ f).bijective := by sorry
+  (hg: g.bijective) : (g ○ f).bijective := by
+  -- [Exercise solution]
+  constructor
+  · exact Function.comp_of_inj hf.1 hg.1
+  · exact Function.comp_of_surj hf.2 hg.2
 
 theorem Function.inv_of_comp {X Y Z:Set} {f: Function X Y} {g : Function Y Z}
   (hf: f.bijective) (hg: g.bijective) :
-    (g ○ f).inverse (Function.comp_bijective hf hg) = (f.inverse hf) ○ (g.inverse hg) := by sorry
+    (g ○ f).inverse (Function.comp_bijective hf hg) = (f.inverse hf) ○ (g.inverse hg) := by
+  -- [Exercise solution]
+  rw [Function.eq_iff]
+  intro z
+  symm
+  rw [Function.inverse_eval, Function.comp_eval, Function.comp_eval]
+  rw [Function.self_comp_inverse hf, Function.self_comp_inverse hg]
 
 /-- Exercise 3.3.8 -/
 abbrev Function.inclusion {X Y:Set} (h: X ⊆ Y) :
@@ -507,30 +665,138 @@ abbrev Function.inclusion {X Y:Set} (h: X ⊆ Y) :
 abbrev Function.id (X:Set) : Function X X := Function.mk_fn (fun x ↦ x)
 
 theorem Function.inclusion_id (X:Set) :
-    Function.inclusion (SetTheory.Set.subset_self X) = Function.id X := by sorry
+    Function.inclusion (SetTheory.Set.subset_self X) = Function.id X := by
+  -- [Exercise solution]
+  rw [Function.eq_iff]
+  intro x
+  simp [Function.eval_of]
 
 theorem Function.inclusion_comp (X Y Z:Set) (hXY: X ⊆ Y) (hYZ: Y ⊆ Z) :
-    Function.inclusion hYZ ○ Function.inclusion hXY = Function.inclusion (SetTheory.Set.subset_trans hXY hYZ) := by sorry
+    Function.inclusion hYZ ○ Function.inclusion hXY = Function.inclusion (SetTheory.Set.subset_trans hXY hYZ) := by
+  -- [Exercise solution]
+  rw [Function.eq_iff]
+  intro x
+  simp [Function.eval_of]
 
-theorem Function.comp_id {A B:Set} (f: Function A B) : f ○ Function.id A = f := by sorry
+theorem Function.comp_id {A B:Set} (f: Function A B) : f ○ Function.id A = f := by
+  -- [Exercise solution]
+  rw [Function.eq_iff]
+  intro a
+  simp [Function.eval_of]
 
-theorem Function.id_comp {A B:Set} (f: Function A B) : Function.id B ○ f = f := by sorry
+theorem Function.id_comp {A B:Set} (f: Function A B) : Function.id B ○ f = f := by
+  -- [Exercise solution]
+  rw [Function.eq_iff]
+  intro a
+  simp [Function.eval_of]
 
 theorem Function.comp_inv {A B:Set} (f: Function A B) (hf: f.bijective) :
-    f ○ f.inverse hf = Function.id B := by sorry
+    f ○ f.inverse hf = Function.id B := by
+  -- [Exercise solution]
+  rw [Function.eq_iff]
+  intro b
+  rw [Function.comp_eval, Function.self_comp_inverse hf, Function.eval_of]
 
 theorem Function.inv_comp {A B:Set} (f: Function A B) (hf: f.bijective) :
-    f.inverse hf ○ f = Function.id A := by sorry
+    f.inverse hf ○ f = Function.id A := by
+  -- [Exercise solution]
+  rw [Function.eq_iff]
+  intro a
+  rw [Function.comp_eval, Function.inverse_comp_self hf, Function.eval_of]
 
 open Classical in
 theorem Function.glue {X Y Z:Set} (hXY: Disjoint X Y) (f: Function X Z) (g: Function Y Z) :
     ∃! h: Function (X ∪ Y) Z, (h ○ Function.inclusion (SetTheory.Set.subset_union_left X Y) = f)
-    ∧ (h ○ Function.inclusion (SetTheory.Set.subset_union_right X Y) = g) := by sorry
+    ∧ (h ○ Function.inclusion (SetTheory.Set.subset_union_right X Y) = g) := by
+  -- [Exercise solution]
+  let h : Function (X ∪ Y) Z := Function.mk_fn (fun x ↦
+    if hx : x.val ∈ X then f ⟨x.val, hx⟩
+    else g ⟨x.val, by
+      have hx_union := x.property
+      rw [SetTheory.Set.mem_union] at hx_union
+      exact hx_union.resolve_left hx⟩)
+  have h_left : h ○ Function.inclusion (SetTheory.Set.subset_union_left X Y) = f := by
+    rw [Function.eq_iff]
+    intro x
+    rw [Function.comp_eval, Function.eval_of, Function.eval_of]
+    simp [x.property]
+  have h_right : h ○ Function.inclusion (SetTheory.Set.subset_union_right X Y) = g := by
+    rw [Function.eq_iff]
+    intro y
+    rw [Function.comp_eval, Function.eval_of, Function.eval_of]
+    by_cases hyX : y.val ∈ X
+    · exfalso
+      have hinter : y.val ∈ X ∩ Y := (SetTheory.Set.mem_inter y.val X Y).mpr ⟨hyX, y.property⟩
+      rw [(SetTheory.Set.disjoint_iff X Y).mp hXY] at hinter
+      exact SetTheory.Set.not_mem_empty y.val hinter
+    · simp [hyX]
+  apply ExistsUnique.intro h
+  · exact ⟨h_left, h_right⟩
+  · intro h' ⟨hh'_left, hh'_right⟩
+    rw [Function.eq_iff]
+    intro ⟨x, hx⟩
+    rw [SetTheory.Set.mem_union] at hx
+    rcases hx with hxX | hxY
+    · rw [Function.eq_iff] at hh'_left h_left
+      have h_inc : Function.inclusion (SetTheory.Set.subset_union_left X Y) ⟨x, hxX⟩ = ⟨x, hx⟩ :=
+        Function.eval_of _ _
+      have h1 := hh'_left ⟨x, hxX⟩
+      have h2 := h_left ⟨x, hxX⟩
+      rw [Function.comp_eval, h_inc] at h1 h2
+      rw [h1, h2]
+    · rw [Function.eq_iff] at hh'_right h_right
+      have h_inc : Function.inclusion (SetTheory.Set.subset_union_right X Y) ⟨x, hxY⟩ = ⟨x, hx⟩ :=
+        Function.eval_of _ _
+      have h1 := hh'_right ⟨x, hxY⟩
+      have h2 := h_right ⟨x, hxY⟩
+      rw [Function.comp_eval, h_inc] at h1 h2
+      rw [h1, h2]
 
 open Classical in
 theorem Function.glue' {X Y Z:Set} (f: Function X Z) (g: Function Y Z)
     (hfg : ∀ x : ((X ∩ Y): Set), f ⟨x.val, by aesop⟩ = g ⟨x.val, by aesop⟩)  :
     ∃! h: Function (X ∪ Y) Z, (h ○ Function.inclusion (SetTheory.Set.subset_union_left X Y) = f)
-    ∧ (h ○ Function.inclusion (SetTheory.Set.subset_union_right X Y) = g) := by sorry
+    ∧ (h ○ Function.inclusion (SetTheory.Set.subset_union_right X Y) = g) := by
+  -- [Exercise solution]
+  let h : Function (X ∪ Y) Z := Function.mk_fn (fun x ↦
+    if hx : x.val ∈ X then f ⟨x.val, hx⟩
+    else g ⟨x.val, by
+      have hx_union := x.property
+      rw [SetTheory.Set.mem_union] at hx_union
+      exact hx_union.resolve_left hx⟩)
+  have h_left : h ○ Function.inclusion (SetTheory.Set.subset_union_left X Y) = f := by
+    rw [Function.eq_iff]
+    intro x
+    rw [Function.comp_eval, Function.eval_of, Function.eval_of]
+    simp [x.property]
+  have h_right : h ○ Function.inclusion (SetTheory.Set.subset_union_right X Y) = g := by
+    rw [Function.eq_iff]
+    intro y
+    rw [Function.comp_eval, Function.eval_of, Function.eval_of]
+    by_cases hyX : y.val ∈ X
+    · simp [hyX]
+      exact hfg ⟨y.val, (SetTheory.Set.mem_inter y.val X Y).mpr ⟨hyX, y.property⟩⟩
+    · simp [hyX]
+  apply ExistsUnique.intro h
+  · exact ⟨h_left, h_right⟩
+  · intro h' ⟨hh'_left, hh'_right⟩
+    rw [Function.eq_iff]
+    intro ⟨x, hx⟩
+    rw [SetTheory.Set.mem_union] at hx
+    rcases hx with hxX | hxY
+    · rw [Function.eq_iff] at hh'_left h_left
+      have h_inc : Function.inclusion (SetTheory.Set.subset_union_left X Y) ⟨x, hxX⟩ = ⟨x, hx⟩ :=
+        Function.eval_of _ _
+      have h1 := hh'_left ⟨x, hxX⟩
+      have h2 := h_left ⟨x, hxX⟩
+      rw [Function.comp_eval, h_inc] at h1 h2
+      rw [h1, h2]
+    · rw [Function.eq_iff] at hh'_right h_right
+      have h_inc : Function.inclusion (SetTheory.Set.subset_union_right X Y) ⟨x, hxY⟩ = ⟨x, hx⟩ :=
+        Function.eval_of _ _
+      have h1 := hh'_right ⟨x, hxY⟩
+      have h2 := h_right ⟨x, hxY⟩
+      rw [Function.comp_eval, h_inc] at h1 h2
+      rw [h1, h2]
 
 end Chapter3

@@ -54,7 +54,7 @@ postfix:100 "++" => Nat.succ
   need to use explicit casts such as {lean}`(0:Nat)`, {lean}`(1:Nat)`, etc. to refer to this
   chapter's version of the natural numbers.  -/
 instance Nat.instOfNat {n:_root_.Nat} : OfNat Nat n where
-  ofNat := _root_.Nat.rec 0 (fun _ n ↦ n++) n
+  ofNat := _root_.Nat.rec 0 (fun _ k ↦ k++) n
 
 instance Nat.instOne : One Nat := ⟨ 1 ⟩
 lemma Nat.zero_succ : 0++ = 1 := by rfl
@@ -120,7 +120,7 @@ theorem Nat.induction (P : Nat → Prop) (hbase : P 0) (hind : ∀ n, P n → P 
   intro n
   induction n with
   | zero => exact hbase
-  | succ n ih => exact hind _ ih
+  | succ k ih => exact hind _ ih
 
 /--
   Recursion. Analogous to the inbuilt Mathlib method {name}`Nat.rec` associated to
@@ -128,7 +128,7 @@ theorem Nat.induction (P : Nat → Prop) (hbase : P 0) (hind : ∀ n, P n → P 
 -/
 abbrev Nat.recurse (f: Nat → Nat → Nat) (c: Nat) : Nat → Nat := fun n ↦ match n with
 | 0 => c
-| n++ => f n (recurse f c n)
+| k++ => f k (recurse f c k)
 
 /-- Proposition 2.1.16 (recursive definitions). Compare with Mathlib's {name}`Nat.rec_zero`. -/
 theorem Nat.recurse_zero (f: Nat → Nat → Nat) (c: Nat) : Nat.recurse f c 0 = c := by rfl
@@ -146,7 +146,9 @@ theorem Nat.eq_recurse (f: Nat → Nat → Nat) (c: Nat) (a: Nat → Nat) :
     apply funext; apply induction
     . exact h0
     intro n hn
-    rw [hsucc n, recurse_succ, hn]
+    rw [hsucc n]
+    rw [recurse_succ]
+    rw [hn]
   intro h
   rw [h]
   constructor -- could also use `split_ands` or `and_intros` here

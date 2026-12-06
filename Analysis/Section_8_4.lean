@@ -144,38 +144,105 @@ theorem exist_tendsTo_sup_of_closed {E: Set ℝ} (hnon: E.Nonempty) (hbound: Bdd
 /-- Proposition 8.4.7 / Exercise 8.4.1 -/
 theorem exists_function {X Y : Type} {P : X → Y → Prop} (h: ∀ x, ∃ y, P x y) :
   ∃ f : X → Y, ∀ x, P x (f x) := by
-  sorry
+  -- [Exercise solution]
+  have hnon : ∀ x : X, Nonempty { y : Y // P x y } := by
+    intro x
+    obtain ⟨ y, hy ⟩ := h x
+    exact ⟨ ⟨ y, hy ⟩ ⟩
+  obtain ⟨ g ⟩ := axiom_of_choice hnon
+  use fun x ↦ (g x).val
+  intro x
+  exact (g x).property
 
 /-- Exercise 8.4.1.  The spirit of the question here is to establish this result directly
 from {name}`exists_function`, avoiding previous results that relied more explicitly
 on the axiom of choice. -/
 theorem axiom_of_choice_from_exists_function {I: Type} {X: I → Type} (h : ∀ i, Nonempty (X i)) :
   Nonempty (∀ i, X i) := by
-  sorry
+  -- [Exercise solution]
+  have hP : ∀ i : I, ∃ p : Σ j, X j, p.1 = i := by
+    intro i
+    obtain ⟨ x ⟩ := h i
+    exact ⟨ ⟨ i, x ⟩, rfl ⟩
+  obtain ⟨ f, hf ⟩ := exists_function hP
+  exact ⟨ fun i ↦ (hf i) ▸ (f i).2 ⟩
 
 /-- Exercise 8.4.2 -/
 theorem exists_set_singleton_intersect {I U:Type} {X: I → Set U} (h: Set.PairwiseDisjoint .univ X)
   (hnon: ∀ α, Nonempty (X α)) :
   ∃ Y : Set U, ∀ α, Nat.card (Y ∩ X α : Set U) = 1 := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨ f ⟩ := axiom_of_choice hnon
+  use Set.range (fun α ↦ (f α).val)
+  intro α
+  have h_eq : (Set.range (fun β ↦ (f β).val) ∩ X α : Set U) = { (f α).val } := by
+    ext u
+    simp only [Set.mem_inter_iff, Set.mem_range, Set.mem_singleton_iff]
+    constructor
+    · rintro ⟨ ⟨ β, rfl ⟩, hu ⟩
+      by_contra hne
+      have hdisj : Disjoint (X β) (X α) :=
+        h (Set.mem_univ β) (Set.mem_univ α) (fun h_idx ↦ hne (congrArg (fun γ ↦ (f γ).val) h_idx))
+      exact Set.disjoint_left.mp hdisj (f β).property hu
+    · rintro rfl
+      exact ⟨ ⟨ α, rfl ⟩, (f α).property ⟩
+  rw [h_eq]
+  simp
 
 /-- Exercise 8.4.2.  The spirit of the question here is to establish this result directly
 from {name}`exists_set_singleton_intersect`, avoiding previous results that relied more explicitly
 on the axiom of choice. -/
 theorem axiom_of_choice_from_exists_set_singleton_intersect {I: Type} {X: I → Type} (h : ∀ i, Nonempty (X i)) :
   Nonempty (∀ i, X i) := by
-  sorry
+  -- [Exercise solution]
+  let X' : I → Set (Σ j, X j) := fun i ↦ { p | p.1 = i }
+  have hdisj : Set.PairwiseDisjoint .univ X' := by
+    intro i _ j _ hij
+    rw [Function.onFun, Set.disjoint_left]
+    intro p hpi hpj
+    exact hij (hpi.symm.trans hpj)
+  have hnon : ∀ i, Nonempty (X' i) := by
+    intro i
+    obtain ⟨ x ⟩ := h i
+    exact ⟨ ⟨ ⟨ i, x ⟩, rfl ⟩ ⟩
+  obtain ⟨ Y, hY ⟩ := exists_set_singleton_intersect hdisj hnon
+  have h_uniq : ∀ i : I, ∃! x : X i, (⟨ i, x ⟩ : Σ j, X j) ∈ Y := by
+    intro i
+    obtain ⟨ ⟨ p, hp ⟩, h_uniq_p ⟩ := Nat.card_eq_one_iff_exists.mp (hY i)
+    rcases p with ⟨ j, y ⟩
+    have hj : j = i := hp.2
+    refine ⟨ hj ▸ y, ?_, ?_ ⟩
+    · cases hj
+      exact hp.1
+    · intro x' hx'
+      have h_sub : (⟨ ⟨ i, x' ⟩, hx', rfl ⟩ : ↥(Y ∩ X' i)) = ⟨ ⟨ j, y ⟩, hp ⟩ := h_uniq_p _
+      have h_sig : (⟨ i, x' ⟩ : Σ k, X k) = ⟨ j, y ⟩ := congrArg Subtype.val h_sub
+      cases hj
+      simpa using h_sig
+  exact ⟨ fun i ↦ Classical.choose (h_uniq i) ⟩
 
 /-- Exercise 8.4.3 -/
 theorem Function.Injective.inv_surjective {A B:Type} {g: B → A} (hg: Function.Surjective g) :
   ∃ f : A → B, Function.Injective f ∧ Function.RightInverse f g := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨ f, hf ⟩ := exists_function hg
+  refine ⟨ f, ?_, hf ⟩
+  intro a₁ a₂ ha
+  calc a₁ = g (f a₁) := (hf a₁).symm
+    _ = g (f a₂) := congrArg g ha
+    _ = a₂ := hf a₂
 
 /-- Exercise 8.4.3.  The spirit of the question here is to establish this result directly
 from {name}`Function.Injective.inv_surjective`, avoiding previous results that relied more explicitly
 on the axiom of choice. -/
 theorem axiom_of_choice_from_function_injective_inv_surjective {I: Type} {X: I → Type} (h : ∀ i, Nonempty (X i)) :
   Nonempty (∀ i, X i) := by
-  sorry
+  -- [Exercise solution]
+  have hsurj : Function.Surjective (Sigma.fst : (Σ i, X i) → I) := by
+    intro i
+    obtain ⟨ x ⟩ := h i
+    exact ⟨ ⟨ i, x ⟩, rfl ⟩
+  obtain ⟨ f, _, hf ⟩ := Function.Injective.inv_surjective hsurj
+  exact ⟨ fun i ↦ (hf i) ▸ (f i).2 ⟩
 
 end Chapter8

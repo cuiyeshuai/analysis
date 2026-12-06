@@ -65,21 +65,60 @@ theorem CauchySequence.coe_coe {a:ℕ → ℚ} (ha: (a:Sequence).IsCauchy) : mk'
 
 /-- Proposition 5.3.3 / Exercise 5.3.1 -/
 theorem Sequence.equiv_trans {a b c:ℕ → ℚ} (hab: Equiv a b) (hbc: Equiv b c) :
-  Equiv a c := by sorry
+  Equiv a c := by
+  -- [Exercise solution]
+  rw [equiv_iff] at *
+  intro ε hε
+  obtain ⟨N₁, hN₁⟩ := hab (ε / 2) (half_pos hε)
+  obtain ⟨N₂, hN₂⟩ := hbc (ε / 2) (half_pos hε)
+  use max N₁ N₂
+  intro n hn
+  have h1 := hN₁ n (le_trans (le_max_left N₁ N₂) hn)
+  have h2 := hN₂ n (le_trans (le_max_right N₁ N₂) hn)
+  calc
+    |a n - c n| = |(a n - b n) + (b n - c n)| := by ring_nf
+    _ ≤ |a n - b n| + |b n - c n| := abs_add_le _ _
+    _ ≤ ε / 2 + ε / 2 := add_le_add h1 h2
+    _ = ε := add_halves ε
 
 /-- Proposition 5.3.3 / Exercise 5.3.1 -/
 instance CauchySequence.instSetoid : Setoid CauchySequence where
   r := fun a b ↦ Sequence.Equiv a b
   iseqv := {
-     refl := sorry
-     symm := sorry
-     trans := sorry
+     refl := by
+       -- [Exercise solution]
+       intro a
+       rw [Sequence.equiv_iff]
+       intro ε hε
+       use 0
+       intro n _
+       simp [hε.le]
+     symm := by
+       -- [Exercise solution]
+       intro a b hab
+       rw [Sequence.equiv_iff] at *
+       intro ε hε
+       obtain ⟨N, hN⟩ := hab ε hε
+       use N
+       intro n hn
+       rw [abs_sub_comm]
+       exact hN n hn
+     trans := by
+       -- [Exercise solution]
+       intro a b c hab hbc
+       exact Sequence.equiv_trans hab hbc
   }
 
 theorem CauchySequence.equiv_iff (a b: CauchySequence) : a ≈ b ↔ Sequence.Equiv a b := by rfl
 
 /-- Every constant sequence is Cauchy. -/
-theorem Sequence.IsCauchy.const (a:ℚ) : ((fun _:ℕ ↦ a):Sequence).IsCauchy := by sorry
+theorem Sequence.IsCauchy.const (a:ℚ) : ((fun _:ℕ ↦ a):Sequence).IsCauchy := by
+  -- [Exercise solution]
+  rw [Sequence.IsCauchy.coe]
+  intro ε hε
+  use 0
+  intro j _ k _
+  simp [Section_4_3.dist_eq, hε.le]
 
 instance CauchySequence.instZero : Zero CauchySequence where
   zero := CauchySequence.mk' (a := fun _: ℕ ↦ 0) (Sequence.IsCauchy.const (0:ℚ))
@@ -178,12 +217,64 @@ theorem Real.LIM_add {a b:ℕ → ℚ} (ha: (a:Sequence).IsCauchy) (hb: (b:Seque
 /-- Proposition 5.3.10 (Product of Cauchy sequences is Cauchy) -/
 theorem Sequence.IsCauchy.mul {a b:ℕ → ℚ}  (ha: (a:Sequence).IsCauchy) (hb: (b:Sequence).IsCauchy) :
     (a * b:Sequence).IsCauchy := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨Ma, hMa, hba⟩ := Sequence.isBounded_of_isCauchy ha
+  obtain ⟨Mb, hMb, hbb⟩ := Sequence.isBounded_of_isCauchy hb
+  set M : ℚ := max Ma Mb + 1
+  have hM : M > 0 := by positivity
+  have ha_bound : ∀ n : ℕ, |a n| ≤ M := fun n ↦ by
+    have h := hba n
+    rw [Sequence.eval_coe] at h
+    linarith [le_max_left Ma Mb]
+  have hb_bound : ∀ n : ℕ, |b n| ≤ M := fun n ↦ by
+    have h := hbb n
+    rw [Sequence.eval_coe] at h
+    linarith [le_max_right Ma Mb]
+  rw [Sequence.IsCauchy.coe] at *
+  intro ε hε
+  set δ : ℚ := ε / (2 * M)
+  have hδ : δ > 0 := by positivity
+  obtain ⟨N₁, hN₁⟩ := ha δ hδ
+  obtain ⟨N₂, hN₂⟩ := hb δ hδ
+  use max N₁ N₂
+  intro j hj k hk
+  have h1 := hN₁ j (le_trans (le_max_left N₁ N₂) hj) k (le_trans (le_max_left N₁ N₂) hk)
+  have h2 := hN₂ j (le_trans (le_max_right N₁ N₂) hj) k (le_trans (le_max_right N₁ N₂) hk)
+  simp only [Section_4_3.dist_eq, Pi.mul_apply] at h1 h2 ⊢
+  calc
+    |a j * b j - a k * b k|
+      = |(a j - a k) * b j + a k * (b j - b k)| := by ring_nf
+    _ ≤ |(a j - a k) * b j| + |a k * (b j - b k)| := abs_add_le _ _
+    _ = |a j - a k| * |b j| + |a k| * |b j - b k| := by rw [abs_mul, abs_mul]
+    _ ≤ δ * M + M * δ := by
+      apply add_le_add
+      · exact mul_le_mul h1 (hb_bound j) (abs_nonneg _) (by positivity)
+      · exact mul_le_mul (ha_bound k) h2 (abs_nonneg _) (by positivity)
+    _ = ε := by dsimp [δ]; field_simp [hM.ne']; ring
 
 /-- Proposition 5.3.10 (Product of equivalent sequences is equivalent, left) / Exercise 5.3.2. -/
 theorem Sequence.mul_equiv_left {a a':ℕ → ℚ} (b:ℕ → ℚ) (hb : (b:Sequence).IsCauchy) (haa': Equiv a a') :
   Equiv (a * b) (a' * b) := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨Mb, hMb, hbb⟩ := Sequence.isBounded_of_isCauchy hb
+  set M : ℚ := Mb + 1
+  have hM : M > 0 := by positivity
+  have hb_bound : ∀ n : ℕ, |b n| ≤ M := fun n ↦ by
+    have h := hbb n
+    rw [Sequence.eval_coe] at h
+    linarith
+  rw [equiv_iff] at *
+  intro ε hε
+  obtain ⟨N, hN⟩ := haa' (ε / M) (by positivity)
+  use N
+  intro n hn
+  have hn_a := hN n hn
+  calc
+    |(a * b) n - (a' * b) n|
+      = |(a n - a' n) * b n| := by simp only [Pi.mul_apply]; ring_nf
+    _ = |a n - a' n| * |b n| := abs_mul _ _
+    _ ≤ (ε / M) * M := mul_le_mul hn_a (hb_bound n) (abs_nonneg _) (by positivity)
+    _ = ε := by field_simp [hM.ne']
 
 /-- Proposition 5.3.10 (Product of equivalent sequences is equivalent, right) / Exercise 5.3.2. -/
 theorem Sequence.mul_equiv_right {b b':ℕ → ℚ} (a:ℕ → ℚ)  (ha : (a:Sequence).IsCauchy)  (hbb': Equiv b b') :
@@ -224,7 +315,18 @@ theorem Real.ratCast_def (q:ℚ) : (q:Real) = LIM (fun _ ↦ q) := by rw [LIM_de
 /-- Exercise 5.3.3 -/
 @[simp]
 theorem Real.ratCast_inj (q r:ℚ) : (q:Real) = (r:Real) ↔ q = r := by
-  sorry
+  -- [Exercise solution]
+  constructor
+  · intro h
+    rw [ratCast_def, ratCast_def,
+        LIM_eq_LIM (Sequence.IsCauchy.const q) (Sequence.IsCauchy.const r),
+        Sequence.equiv_iff] at h
+    apply (Section_4_3.eq_if_close q r).mpr
+    intro ε hε
+    obtain ⟨N, hN⟩ := h ε hε
+    exact hN N (le_refl N)
+  · intro h
+    rw [h]
 
 instance Real.instOfNat {n:ℕ} : OfNat Real n where
   ofNat := ((n:ℚ):Real)
@@ -239,66 +341,209 @@ instance Real.instIntCast : IntCast Real where
   intCast n := ((n:ℚ):Real)
 
 /-- {name (full := RatCast.ratCast)}`ratCast` distributes over addition -/
-theorem Real.ratCast_add (a b:ℚ) : (a:Real) + (b:Real) = (a+b:ℚ) := by sorry
+theorem Real.ratCast_add (a b:ℚ) : (a:Real) + (b:Real) = (a+b:ℚ) := by
+  -- [Exercise solution]
+  rw [ratCast_def, ratCast_def, ratCast_def,
+      LIM_add (Sequence.IsCauchy.const a) (Sequence.IsCauchy.const b)]
+  rfl
 
 /-- {name (full := RatCast.ratCast)}`ratCast` distributes over multiplication -/
-theorem Real.ratCast_mul (a b:ℚ) : (a:Real) * (b:Real) = (a*b:ℚ) := by sorry
+theorem Real.ratCast_mul (a b:ℚ) : (a:Real) * (b:Real) = (a*b:ℚ) := by
+  -- [Exercise solution]
+  rw [ratCast_def, ratCast_def, ratCast_def,
+      LIM_mul (Sequence.IsCauchy.const a) (Sequence.IsCauchy.const b)]
+  rfl
 
 noncomputable instance Real.instNeg : Neg Real where
   neg x := ((-1:ℚ):Real) * x
 
 /-- {name (full := RatCast.ratCast)}`ratCast` commutes with negation -/
-theorem Real.neg_ratCast (a:ℚ) : -(a:Real) = (-a:ℚ) := by sorry
+theorem Real.neg_ratCast (a:ℚ) : -(a:Real) = (-a:ℚ) := by
+  -- [Exercise solution]
+  change ((-1:ℚ):Real) * (a:Real) = (-a:ℚ)
+  rw [ratCast_mul]
+  ring_nf
 
 /-- It may be possible to omit the {name (full := Sequence.IsCauchy)}`IsCauchy` hypothesis here. -/
-theorem Real.neg_LIM (a:ℕ → ℚ) (ha: (a:Sequence).IsCauchy) : -LIM a = LIM (-a) := by sorry
+theorem Real.neg_LIM (a:ℕ → ℚ) (ha: (a:Sequence).IsCauchy) : -LIM a = LIM (-a) := by
+  -- [Exercise solution]
+  change ((-1:ℚ):Real) * LIM a = LIM (-a)
+  rw [ratCast_def (-1), LIM_mul (Sequence.IsCauchy.const (-1)) ha]
+  congr 1
+  ext n
+  simp
 
 theorem Sequence.IsCauchy.neg (a:ℕ → ℚ) (ha: (a:Sequence).IsCauchy) :
-    ((-a:ℕ → ℚ):Sequence).IsCauchy := by sorry
+    ((-a:ℕ → ℚ):Sequence).IsCauchy := by
+  -- [Exercise solution]
+  rw [Sequence.IsCauchy.coe] at *
+  intro ε hε
+  obtain ⟨N, hN⟩ := ha ε hε
+  use N
+  intro j hj k hk
+  have h := hN j hj k hk
+  simp only [Section_4_3.dist_eq, Pi.neg_apply] at h ⊢
+  rw [show |-a j - -a k| = |a j - a k| by rw [← abs_neg]; congr 1; ring]
+  exact h
 
 /-- Proposition 5.3.11 (laws of algebra) -/
 noncomputable instance Real.addGroup_inst : AddGroup Real :=
-  AddGroup.ofLeftAxioms (by sorry) (by sorry) (by sorry)
+  AddGroup.ofLeftAxioms
+    (by
+      -- [Exercise solution]
+      intro x y z
+      obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+      obtain ⟨b, hb, rfl⟩ := Real.eq_lim y
+      obtain ⟨c, hc, rfl⟩ := Real.eq_lim z
+      rw [LIM_add ha hb, LIM_add (ha.add hb) hc, LIM_add hb hc, LIM_add ha (hb.add hc), add_assoc])
+    (by
+      -- [Exercise solution]
+      intro x
+      obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+      rw [← LIM.zero, LIM_add (Sequence.IsCauchy.const 0) ha]
+      congr 1
+      ext n
+      simp)
+    (by
+      -- [Exercise solution]
+      intro x
+      obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+      rw [neg_LIM a ha, LIM_add (Sequence.IsCauchy.neg a ha) ha, ← LIM.zero]
+      congr 1
+      ext n
+      simp)
 
 theorem Real.sub_eq_add_neg (x y:Real) : x - y = x + (-y) := rfl
 
 theorem Sequence.IsCauchy.sub {a b:ℕ → ℚ} (ha: (a:Sequence).IsCauchy) (hb: (b:Sequence).IsCauchy) :
-    ((a-b:ℕ → ℚ):Sequence).IsCauchy := by sorry
+    ((a-b:ℕ → ℚ):Sequence).IsCauchy := by
+  -- [Exercise solution]
+  rw [sub_eq_add_neg]
+  exact ha.add (Sequence.IsCauchy.neg b hb)
 
 /-- {name}`LIM` distributes over subtraction -/
 theorem Real.LIM_sub {a b:ℕ → ℚ} (ha: (a:Sequence).IsCauchy) (hb: (b:Sequence).IsCauchy) :
-  LIM a - LIM b = LIM (a - b) := by sorry
+  LIM a - LIM b = LIM (a - b) := by
+  -- [Exercise solution]
+  rw [Real.sub_eq_add_neg, neg_LIM b hb, LIM_add ha (Sequence.IsCauchy.neg b hb),
+      ← _root_.sub_eq_add_neg]
 
 /-- {name (full := RatCast.ratCast)}`ratCast` distributes over subtraction -/
-theorem Real.ratCast_sub (a b:ℚ) : (a:Real) - (b:Real) = (a-b:ℚ) := by sorry
+theorem Real.ratCast_sub (a b:ℚ) : (a:Real) - (b:Real) = (a-b:ℚ) := by
+  -- [Exercise solution]
+  rw [Real.sub_eq_add_neg, neg_ratCast, ratCast_add, ← _root_.sub_eq_add_neg]
 
 /-- Proposition 5.3.11 (laws of algebra) -/
 noncomputable instance Real.instAddCommGroup : AddCommGroup Real where
-  add_comm := by sorry
+  add_comm := by
+    -- [Exercise solution]
+    intro x y
+    obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+    obtain ⟨b, hb, rfl⟩ := Real.eq_lim y
+    rw [LIM_add ha hb, LIM_add hb ha, add_comm]
 
 /-- Proposition 5.3.11 (laws of algebra) -/
 noncomputable instance Real.instCommMonoid : CommMonoid Real where
-  mul_comm := by sorry
-  mul_assoc := by sorry
-  one_mul := by sorry
-  mul_one := by sorry
+  mul_comm := by
+    -- [Exercise solution]
+    intro x y
+    obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+    obtain ⟨b, hb, rfl⟩ := Real.eq_lim y
+    rw [LIM_mul ha hb, LIM_mul hb ha, mul_comm]
+  mul_assoc := by
+    -- [Exercise solution]
+    intro x y z
+    obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+    obtain ⟨b, hb, rfl⟩ := Real.eq_lim y
+    obtain ⟨c, hc, rfl⟩ := Real.eq_lim z
+    rw [LIM_mul ha hb, LIM_mul (ha.mul hb) hc, LIM_mul hb hc, LIM_mul ha (hb.mul hc), mul_assoc]
+  one_mul := by
+    -- [Exercise solution]
+    intro x
+    obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+    rw [show (1:Real) = ((1:ℚ):Real) by rfl, ratCast_def 1,
+        LIM_mul (Sequence.IsCauchy.const 1) ha]
+    congr 1
+    ext n
+    simp
+  mul_one := by
+    -- [Exercise solution]
+    intro x
+    obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+    rw [show (1:Real) = ((1:ℚ):Real) by rfl, ratCast_def 1,
+        LIM_mul ha (Sequence.IsCauchy.const 1)]
+    congr 1
+    ext n
+    simp
 
 /-- Proposition 5.3.11 (laws of algebra) -/
 noncomputable instance Real.instCommRing : CommRing Real where
-  left_distrib := by sorry
-  right_distrib := by sorry
-  zero_mul := by sorry
-  mul_zero := by sorry
-  mul_assoc := by sorry
-  natCast_succ := by sorry
-  intCast_negSucc := by sorry
+  left_distrib := by
+    -- [Exercise solution]
+    intro x y z
+    obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+    obtain ⟨b, hb, rfl⟩ := Real.eq_lim y
+    obtain ⟨c, hc, rfl⟩ := Real.eq_lim z
+    rw [LIM_add hb hc, LIM_mul ha (hb.add hc),
+        LIM_mul ha hb, LIM_mul ha hc, LIM_add (ha.mul hb) (ha.mul hc), mul_add]
+  right_distrib := by
+    -- [Exercise solution]
+    intro x y z
+    obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+    obtain ⟨b, hb, rfl⟩ := Real.eq_lim y
+    obtain ⟨c, hc, rfl⟩ := Real.eq_lim z
+    rw [LIM_add ha hb, LIM_mul (ha.add hb) hc,
+        LIM_mul ha hc, LIM_mul hb hc, LIM_add (ha.mul hc) (hb.mul hc), add_mul]
+  zero_mul := by
+    -- [Exercise solution]
+    intro x
+    obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+    rw [← LIM.zero, LIM_mul (Sequence.IsCauchy.const 0) ha]
+    congr 1
+    ext n
+    simp
+  mul_zero := by
+    -- [Exercise solution]
+    intro x
+    obtain ⟨a, ha, rfl⟩ := Real.eq_lim x
+    rw [← LIM.zero, LIM_mul ha (Sequence.IsCauchy.const 0)]
+    congr 1
+    ext n
+    simp
+  mul_assoc := by
+    -- [Exercise solution]
+    exact Real.instCommMonoid.mul_assoc
+  natCast_succ := by
+    -- [Exercise solution]
+    intro n
+    change (((n + 1 : ℕ) : ℚ) : Real) = ((n : ℚ) : Real) + ((1 : ℚ) : Real)
+    rw [ratCast_add]
+    congr 1
+    push_cast
+    rfl
+  intCast_negSucc := by
+    -- [Exercise solution]
+    intro n
+    change ((Int.negSucc n : ℚ) : Real) = -(((n + 1 : ℕ) : ℚ) : Real)
+    rw [neg_ratCast]
+    congr 1
 
 abbrev Real.ratCast_hom : ℚ →+* Real where
   toFun := RatCast.ratCast
-  map_zero' := by sorry
-  map_one' := by sorry
-  map_add' := by sorry
-  map_mul' := by sorry
+  map_zero' := by
+    -- [Exercise solution]
+    rfl
+  map_one' := by
+    -- [Exercise solution]
+    rfl
+  map_add' := by
+    -- [Exercise solution]
+    intro a b
+    exact (ratCast_add a b).symm
+  map_mul' := by
+    -- [Exercise solution]
+    intro a b
+    exact (ratCast_mul a b).symm
 
 /--
   Definition 5.3.12 (sequences bounded away from zero). Sequences are indexed to start from zero
@@ -314,10 +559,46 @@ theorem bounded_away_zero_def (a:ℕ → ℚ) : BoundedAwayZero a ↔
 example : BoundedAwayZero (fun n ↦ (-1)^n) := by use 1; simp
 
 /-- Examples 5.3.13 -/
-example : ¬ BoundedAwayZero (fun n ↦ 10^(-(n:ℤ)-1)) := by sorry
+example : ¬ BoundedAwayZero (fun n ↦ 10^(-(n:ℤ)-1)) := by
+  -- [Exercise solution]
+  rw [bounded_away_zero_def]
+  rintro ⟨c, hc, h⟩
+  have hpow : ∀ n : ℕ, (n : ℚ) ≤ (10 : ℚ) ^ n := by
+    intro n
+    induction n with
+    | zero => norm_num
+    | succ n ih =>
+      have h1 : (1 : ℚ) ≤ (10 : ℚ) ^ n := one_le_pow₀ (by norm_num)
+      rw [Nat.cast_succ, pow_succ]
+      linarith
+  obtain ⟨N, hN⟩ := exists_nat_gt (1 / c)
+  specialize h N
+  rw [abs_of_pos (by positivity)] at h
+  have hN_pos : (0 : ℚ) < N := lt_trans (by positivity) hN
+  have hle : (10 : ℚ) ^ (-(N : ℤ) - 1) ≤ 1 / (N : ℚ) := by
+    have h1 : (10 : ℚ) ^ (-(N : ℤ) - 1) = 1 / (10 : ℚ) ^ (N + 1) := by
+      rw [show -(N : ℤ) - 1 = -((N + 1 : ℕ) : ℤ) by push_cast; ring,
+          zpow_neg, zpow_natCast, one_div]
+    rw [h1]
+    have h2 : (N : ℚ) ≤ (10 : ℚ) ^ (N + 1) := by
+      have := hpow (N + 1)
+      push_cast at this
+      linarith
+    exact one_div_le_one_div_of_le hN_pos h2
+  have hlt : 1 / (N : ℚ) < c := by
+    rw [div_lt_iff₀ hN_pos]
+    rw [div_lt_iff₀ hc] at hN
+    linarith
+  linarith
 
 /-- Examples 5.3.13 -/
-example : ¬ BoundedAwayZero (fun n ↦ 1 - 10^(-(n:ℤ))) := by sorry
+example : ¬ BoundedAwayZero (fun n ↦ 1 - 10^(-(n:ℤ))) := by
+  -- [Exercise solution]
+  rw [bounded_away_zero_def]
+  rintro ⟨c, hc, h⟩
+  specialize h 0
+  norm_num at h
+  linarith
 
 /-- Examples 5.3.13 -/
 example : BoundedAwayZero (fun n ↦ 10^(n+1)) := by
@@ -327,7 +608,26 @@ example : BoundedAwayZero (fun n ↦ 10^(n+1)) := by
   gcongr <;> grind
 
 /-- Examples 5.3.13 -/
-example : ¬ ((fun (n:ℕ) ↦ (10:ℚ)^(n+1)):Sequence).IsBounded := by sorry
+example : ¬ ((fun (n:ℕ) ↦ (10:ℚ)^(n+1)):Sequence).IsBounded := by
+  -- [Exercise solution]
+  rw [Sequence.isBounded_def]
+  rintro ⟨M, _, h⟩
+  have hpow : ∀ n : ℕ, (n : ℚ) ≤ (10 : ℚ) ^ n := by
+    intro n
+    induction n with
+    | zero => norm_num
+    | succ n ih =>
+      have h1 : (1 : ℚ) ≤ (10 : ℚ) ^ n := one_le_pow₀ (by norm_num)
+      rw [Nat.cast_succ, pow_succ]
+      linarith
+  obtain ⟨N, hN⟩ := exists_nat_gt M
+  specialize h N
+  rw [Sequence.eval_coe, abs_of_nonneg (by positivity)] at h
+  have hN1 : (N : ℚ) ≤ (10 : ℚ) ^ (N + 1) := by
+    have := hpow (N + 1)
+    push_cast at this
+    linarith
+  linarith
 
 /-- Lemma 5.3.14 -/
 theorem Real.boundedAwayZero_of_nonzero {x:Real} (hx: x ≠ 0) :
@@ -340,9 +640,25 @@ theorem Real.boundedAwayZero_of_nonzero {x:Real} (hx: x ≠ 0) :
   choose ε hε hx using hx
   choose N hb' using (Sequence.IsCauchy.coe _).mp hb _ (half_pos hε)
   choose n₀ hn₀ hx using hx N
-  have how : ∀ j ≥ N, |b j| ≥ ε/2 := by sorry
+  have how : ∀ j ≥ N, |b j| ≥ ε/2 := by
+    -- [Exercise solution]
+    intro j hj
+    have hdist : |b n₀ - b j| ≤ ε / 2 := hb' n₀ hn₀ j hj
+    have htri : |b n₀| ≤ |b n₀ - b j| + |b j| := by
+      calc
+        |b n₀| = |(b n₀ - b j) + b j| := by ring_nf
+        _ ≤ |b n₀ - b j| + |b j| := abs_add_le _ _
+    linarith
   set a : ℕ → ℚ := fun n ↦ if n < n₀ then ε/2 else b n
-  have not_hard : Sequence.Equiv a b := by sorry
+  have not_hard : Sequence.Equiv a b := by
+    -- [Exercise solution]
+    rw [Sequence.equiv_iff]
+    intro δ hδ
+    use n₀
+    intro n hn
+    have hna : a n = b n := by simp [a, not_lt_of_ge hn]
+    rw [hna, sub_self, abs_zero]
+    exact hδ.le
   have ha := (Sequence.isCauchy_of_equiv not_hard).mpr hb
   refine ⟨ a, ha, ?_, by rw [(LIM_eq_LIM ha hb).mpr not_hard] ⟩
   rw [bounded_away_zero_def]
@@ -356,7 +672,16 @@ theorem Real.boundedAwayZero_of_nonzero {x:Real} (hx: x ≠ 0) :
 -/
 theorem Real.lim_of_boundedAwayZero {a:ℕ → ℚ} (ha: BoundedAwayZero a)
   (ha_cauchy: (a:Sequence).IsCauchy) :
-    LIM a ≠ 0 := by sorry
+    LIM a ≠ 0 := by
+  -- [Exercise solution]
+  intro h
+  rw [← LIM.zero, LIM_eq_LIM ha_cauchy (Sequence.IsCauchy.const 0), Sequence.equiv_iff] at h
+  obtain ⟨c, hc, ha_bound⟩ := ha
+  obtain ⟨N, hN⟩ := h (c / 2) (half_pos hc)
+  have h1 := hN N (le_refl N)
+  have h2 := ha_bound N
+  simp only [sub_zero] at h1
+  linarith
 
 theorem Real.nonzero_of_boundedAwayZero {a:ℕ → ℚ} (ha: BoundedAwayZero a) (n: ℕ) : a n ≠ 0 := by
    choose c hc ha using ha; specialize ha n; contrapose! ha; simp [ha, hc]
@@ -419,10 +744,18 @@ theorem Real.inv_def {a:ℕ → ℚ} (h: BoundedAwayZero a) (hc: (a:Sequence).Is
 theorem Real.inv_zero : (0:Real)⁻¹ = 0 := by simp [Inv.inv]
 
 theorem Real.self_mul_inv {x:Real} (hx: x ≠ 0) : x * x⁻¹ = 1 := by
-  sorry
+  -- [Exercise solution]
+  obtain ⟨a, ha_cauchy, ha_baz, rfl⟩ := boundedAwayZero_of_nonzero hx
+  have hainv_cauchy := inv_isCauchy_of_boundedAwayZero ha_baz ha_cauchy
+  rw [inv_def ha_baz ha_cauchy, LIM_mul ha_cauchy hainv_cauchy,
+      show (1:Real) = ((1:ℚ):Real) by rfl, ratCast_def 1]
+  congr 1
+  ext n
+  simp [nonzero_of_boundedAwayZero ha_baz n]
 
 theorem Real.inv_mul_self {x:Real} (hx: x ≠ 0) : x⁻¹ * x = 1 := by
-  sorry
+  -- [Exercise solution]
+  rw [mul_comm, self_mul_inv hx]
 
 lemma BoundedAwayZero.const {q : ℚ} (hq : q ≠ 0) : BoundedAwayZero fun _ ↦ q := by
   use |q|; simp [hq]
@@ -438,21 +771,79 @@ noncomputable instance Real.instDivInvMonoid : DivInvMonoid Real where
 theorem Real.div_eq (x y:Real) : x/y = x * y⁻¹ := rfl
 
 noncomputable instance Real.instField : Field Real where
-  exists_pair_ne := by sorry
-  mul_inv_cancel := by sorry
-  inv_zero := by sorry
-  ratCast_def := by sorry
+  exists_pair_ne := by
+    -- [Exercise solution]
+    use 0, 1
+    change ((0:ℚ):Real) ≠ ((1:ℚ):Real)
+    rw [ne_eq, ratCast_inj]
+    norm_num
+  mul_inv_cancel := by
+    -- [Exercise solution]
+    intro x hx
+    exact self_mul_inv hx
+  inv_zero := by
+    -- [Exercise solution]
+    exact inv_zero
+  ratCast_def := by
+    -- [Exercise solution]
+    intro q
+    rw [Real.div_eq,
+        show (q.num : Real) = ((q.num : ℚ) : Real) by rfl,
+        show (q.den : Real) = ((q.den : ℚ) : Real) by rfl,
+        Real.inv_ratCast, Real.ratCast_mul, ← _root_.div_eq_mul_inv, Rat.num_div_den]
   qsmul := _
   nnqsmul := _
 
-theorem Real.mul_right_cancel₀ {x y z:Real} (hz: z ≠ 0) (h: x * z = y * z) : x = y := by sorry
+theorem Real.mul_right_cancel₀ {x y z:Real} (hz: z ≠ 0) (h: x * z = y * z) : x = y := by
+  -- [Exercise solution]
+  calc
+    x = x * 1 := (mul_one x).symm
+    _ = x * (z * z⁻¹) := by rw [self_mul_inv hz]
+    _ = (x * z) * z⁻¹ := (mul_assoc x z z⁻¹).symm
+    _ = (y * z) * z⁻¹ := by rw [h]
+    _ = y * (z * z⁻¹) := mul_assoc y z z⁻¹
+    _ = y * 1 := by rw [self_mul_inv hz]
+    _ = y := mul_one y
 
 theorem Real.mul_right_nocancel : ¬ ∀ (x y z:Real), (hz: z = 0) → (x * z = y * z) → x = y := by
-  sorry
+  -- [Exercise solution]
+  push Not
+  use 0, 1, 0
+  refine ⟨rfl, by ring, ?_⟩
+  change ((0:ℚ):Real) ≠ ((1:ℚ):Real)
+  rw [ne_eq, ratCast_inj]
+  norm_num
 
 /-- Exercise 5.3.4 -/
 theorem Real.IsBounded.equiv {a b:ℕ → ℚ} (ha: (a:Sequence).IsBounded) (hab: Sequence.Equiv a b) :
-    (b:Sequence).IsBounded := by sorry
+    (b:Sequence).IsBounded := by
+  -- [Exercise solution]
+  rw [Sequence.isBounded_def] at ha ⊢
+  obtain ⟨M, hM, ha_bound⟩ := ha
+  rw [Sequence.equiv_iff] at hab
+  obtain ⟨N, hN⟩ := hab 1 zero_lt_one
+  obtain ⟨M', hM', hb_fin⟩ := IsBounded.finite (fun i : Fin N ↦ b i)
+  refine ⟨max (M + 1) M', by positivity, ?_⟩
+  intro n
+  by_cases hn0 : n < 0
+  · rw [(b : Sequence).vanish n (by simpa [Sequence.n0_coe] using hn0), abs_zero]
+    positivity
+  · lift n to ℕ using (not_lt.mp hn0)
+    rw [Sequence.eval_coe]
+    by_cases hnN : n < N
+    · have hfin := hb_fin ⟨n, hnN⟩
+      exact le_trans hfin (le_max_right _ _)
+    · have hn_ge : N ≤ n := not_lt.mp hnN
+      have ha_n : |a n| ≤ M := by
+        have := ha_bound n
+        rwa [Sequence.eval_coe] at this
+      have hab_n : |a n - b n| ≤ 1 := hN n hn_ge
+      have htri : |b n| ≤ |a n| + |a n - b n| := by
+        have h1 : |a n + (b n - a n)| ≤ |a n| + |b n - a n| := abs_add_le (a n) (b n - a n)
+        rw [show a n + (b n - a n) = b n by ring, abs_sub_comm] at h1
+        exact h1
+      have hb_le : |b n| ≤ M + 1 := by linarith
+      exact le_trans hb_le (le_max_left _ _)
 
 /--
   Same as {name}`Sequence.IsCauchy.harmonic` but reindexing the sequence as a₀ = 1, a₁ = 1/2, ...
@@ -464,6 +855,23 @@ theorem Sequence.IsCauchy.harmonic' : ((fun n ↦ 1/((n:ℚ)+1): ℕ → ℚ):Se
   simp_all
 
 /-- Exercise 5.3.5 -/
-theorem Real.LIM.harmonic : LIM (fun n ↦ 1/((n:ℚ)+1)) = 0 := by sorry
+theorem Real.LIM.harmonic : LIM (fun n ↦ 1/((n:ℚ)+1)) = 0 := by
+  -- [Exercise solution]
+  rw [← LIM.zero, Real.LIM_eq_LIM Sequence.IsCauchy.harmonic' (Sequence.IsCauchy.const 0),
+      Sequence.equiv_iff]
+  intro ε hε
+  obtain ⟨N, hN⟩ := exists_nat_gt (1 / ε)
+  use N
+  intro n hn
+  have hN_pos : (0 : ℚ) < N + 1 := by positivity
+  have hn_ge : (N : ℚ) + 1 ≤ (n : ℚ) + 1 := by gcongr
+  have h1 : 1 / ((n : ℚ) + 1) ≤ 1 / ((N : ℚ) + 1) :=
+    one_div_le_one_div_of_le hN_pos hn_ge
+  have h2 : 1 / ((N : ℚ) + 1) < ε := by
+    rw [div_lt_iff₀ hN_pos]
+    rw [div_lt_iff₀ hε] at hN
+    linarith
+  rw [sub_zero, abs_of_nonneg (by positivity)]
+  linarith
 
 end Chapter5

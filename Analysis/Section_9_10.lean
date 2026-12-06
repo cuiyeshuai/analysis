@@ -45,11 +45,47 @@ theorem Filter.Tendsto.AtTop.iff {X: Set ℝ} (f:ℝ → ℝ) (L:ℝ) : Filter.T
 
 /-- Exercise 9.10.4 -/
 example : Filter.Tendsto (fun x:ℝ ↦ 1/x) (.atTop ⊓ .principal (.Ioi 0)) (nhds 0) := by
-  sorry
+  -- [Exercise solution]
+  rw [Filter.Tendsto.AtTop.iff]
+  intro ε hε
+  use 2 / ε
+  intro x ⟨hx_pos, hxM⟩
+  have hx0 : (0 : ℝ) < x := hx_pos
+  rw [sub_zero, abs_of_pos (one_div_pos.mpr hx0)]
+  have h1 : 1 / x ≤ ε / 2 := by
+    rw [div_le_iff₀ hx0]
+    have h2 : 2 ≤ x * ε := (div_le_iff₀ hε).mp hxM
+    linarith
+  linarith
 
 open Classical in
 /-- Exercise 9.10.1 -/
 example (a:ℕ → ℝ) (L:ℝ) : Filter.Tendsto (fun x:ℝ ↦ (if h:(∃ n:ℕ, x = n) then a h.choose else 0)) (.atTop ⊓ .principal ((fun n:ℕ ↦ (n:ℝ)) '' .univ)) (nhds L) ↔ Filter.atTop.Tendsto a (nhds L) := by
-  sorry
+  -- [Exercise solution]
+  rw [Filter.Tendsto.AtTop.iff, LinearOrderedAddCommGroup.tendsto_nhds]
+  simp only [Filter.eventually_atTop]
+  have hf : ∀ n : ℕ, (if h : (∃ m : ℕ, (n : ℝ) = m) then a h.choose else 0) = a n := by
+    intro n
+    split_ifs with h
+    · congr 1
+      exact Nat.cast_injective h.choose_spec.symm
+    · exfalso
+      exact h ⟨n, rfl⟩
+  constructor
+  · intro h ε hε
+    obtain ⟨M, hM⟩ := h ε hε
+    obtain ⟨N, hN⟩ := exists_nat_ge M
+    use N
+    intro n hn
+    have hx : (n : ℝ) ∈ ((fun k : ℕ ↦ (k : ℝ)) '' .univ) ∩ .Ici M := by
+      refine ⟨⟨n, Set.mem_univ n, rfl⟩, ?_⟩
+      exact hN.trans (Nat.cast_le.mpr hn)
+    simpa [hf n] using hM (n : ℝ) hx
+  · intro h ε hε
+    obtain ⟨N, hN⟩ := h ε hε
+    use (N : ℝ)
+    rintro x ⟨⟨n, _, rfl⟩, hx⟩
+    have hn : N ≤ n := Nat.cast_le.mp (Set.mem_Ici.mp hx)
+    simpa [hf n] using hN n hn
 
 end Chapter9

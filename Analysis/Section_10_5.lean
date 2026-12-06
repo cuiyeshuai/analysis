@@ -28,7 +28,31 @@ theorem _root_.Filter.Tendsto.of_div {X: Set ℝ} {f g: ℝ → ℝ} {x₀ f'x�
   (∃ δ > 0, ∀ x ∈ X \ {x₀} ∩ .Ioo (x₀ - δ) (x₀ + δ), g x ≠ 0) ∧
   (nhdsWithin x₀ (X \ {x₀})).Tendsto (fun x ↦ f x / g x) (nhds (f'x₀ / g'x₀))
   := by
-  sorry
+  -- [Exercise solution]
+  rw [HasDerivWithinAt.iff] at hf'x₀ hg'x₀
+  have hf_lim : (nhdsWithin x₀ (X \ {x₀})).Tendsto (fun x ↦ f x / (x - x₀)) (nhds f'x₀) := by
+    simpa [hfx₀] using hf'x₀
+  have hg_lim : (nhdsWithin x₀ (X \ {x₀})).Tendsto (fun x ↦ g x / (x - x₀)) (nhds g'x₀) := by
+    simpa [hgx₀] using hg'x₀
+  constructor
+  · have hg_metric := Metric.tendsto_nhdsWithin_nhds.mp hg_lim
+    obtain ⟨δ, hδ, hdist⟩ := hg_metric |g'x₀| (abs_pos.mpr hg_non)
+    refine ⟨δ, hδ, ?_⟩
+    intro x ⟨hx_mem, hx_lo, hx_hi⟩ hgx
+    have hx_dist : dist x x₀ < δ := by
+      rw [Real.dist_eq, abs_sub_lt_iff]
+      constructor <;> linarith
+    have hlt := hdist hx_mem hx_dist
+    rw [hgx, zero_div, Real.dist_eq, zero_sub, abs_neg] at hlt
+    exact lt_irrefl _ hlt
+  · have h_div : (nhdsWithin x₀ (X \ {x₀})).Tendsto
+        (fun x ↦ (f x / (x - x₀)) / (g x / (x - x₀))) (nhds (f'x₀ / g'x₀)) :=
+      hf_lim.div hg_lim hg_non
+    have h_eq : ∀ x ∈ X \ {x₀}, (f x / (x - x₀)) / (g x / (x - x₀)) = f x / g x := by
+      intro x hx
+      have hne : x - x₀ ≠ 0 := sub_ne_zero.mpr hx.2
+      exact div_div_div_cancel_right₀ hne (f x) (g x)
+    exact (Filter.tendsto_congr' (eventually_nhdsWithin_of_forall h_eq)).mp h_div
 
 /-- Proposition 10.5.2 (L'Hôpital's rule, II) -/
 theorem _root_.Filter.Tendsto.of_div' {a b L:ℝ} (hab: a < b) {f g f' g': ℝ → ℝ}
