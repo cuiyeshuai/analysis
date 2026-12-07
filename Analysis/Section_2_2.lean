@@ -519,21 +519,14 @@ theorem Nat.strong_induction {m₀:Nat} {P: Nat → Prop}
   suffices h : ∀ n, ∀ m', m₀ ≤ m' ∧ m' < n → P m' by
     intro m hm
     exact h (m++) m ⟨hm, succ_gt_self m⟩
-  intro n
-  revert n; apply induction
+  apply induction
   . intro m' ⟨_, hlt⟩
-    have h0 : 0 ≤ m' := zero_le m'
-    exact False.elim (not_lt_self (lt_of_le_of_lt h0 hlt))
+    have := zero_le m'
+    order
   intro n ih m' ⟨hm₀, hlt⟩
-  rw [lt_iff_succ_le] at hlt
-  have hle : m' ≤ n := by
-    rw [le_iff] at hlt ⊢
-    obtain ⟨d, hd⟩ := hlt
-    use d
-    rw [succ_add] at hd
-    exact succ_cancel hd
-  rw [le_iff_lt_or_eq] at hle
-  obtain hlt' | rfl := hle
+  rw [lt_iff_succ_le, succ_eq_add_one, succ_eq_add_one, ← add_le_add_right] at hlt
+  rw [le_iff_lt_or_eq] at hlt
+  obtain hlt' | rfl := hlt
   . exact ih m' ⟨hm₀, hlt'⟩
   exact hind m' hm₀ ih
 
