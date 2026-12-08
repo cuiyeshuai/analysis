@@ -554,6 +554,40 @@ theorem Nat.backwards_induction {n:Nat} {P: Nat → Prop}
     exact ih (hind n hn') m hle
   exact hn'
 
+theorem Nat.backwards_induction1 {n:Nat} {P: Nat → Prop}
+  (hind: ∀ m, P (m++) → P m) (hn: P n) :
+    ∀ m, m ≤ n → P m := by
+  intro m hm
+  rw [le_iff] at hm
+  obtain ⟨d, rfl⟩ := hm          -- replaces `n` with `m + d`, so `hn : P (m + d)`
+  revert hn; revert d; apply induction
+  . intro h0
+    rwa [add_zero] at h0         -- base case d = 0 (i.e. m = n)
+  intro d ih hsucc
+  rw [add_succ] at hsucc         -- P (m + d++) becomes P ((m + d)++)
+  exact ih (hind (m + d) hsucc)  -- step down to P (m + d), then apply ih
+
+theorem Nat.strong_induction1 {m₀:Nat} {P: Nat → Prop}
+  (hind: ∀ m, m ≥ m₀ → (∀ m', m₀ ≤ m' ∧ m' < m → P m') → P m) :
+    ∀ m, m ≥ m₀ → P m := by
+  intro m hm
+  by_contra hnot
+  -- Infinite descent: R(k) := "there is a counterexample in [m₀, k)"
+  have hstep : ∀ k, (∃ m', m₀ ≤ m' ∧ m' < k++ ∧ ¬ P m') → (∃ m', m₀ ≤ m' ∧ m' < k ∧ ¬ P m') := by
+    intro k ⟨m', hm₀, hlt, hnp⟩
+    rw [lt_iff_succ_le, succ_eq_add_one, succ_eq_add_one, ← add_le_add_right] at hlt
+    rw [le_iff_lt_or_eq] at hlt
+    obtain hlt' | rfl := hlt
+    . exact ⟨m', hm₀, hlt', hnp⟩
+    by_contra hall
+    push Not at hall
+    exact hnp (hind m' hm₀ (fun m'' ⟨h1, h2⟩ ↦ hall m'' h1 h2))
+  have hstart : ∃ m', m₀ ≤ m' ∧ m' < m++ ∧ ¬ P m' := ⟨m, hm, succ_gt_self m, hnot⟩
+  obtain ⟨m', _, hlt, _⟩ := backwards_induction1
+    (P := fun k ↦ ∃ m', m₀ ≤ m' ∧ m' < k ∧ ¬ P m') hstep hstart 0 (zero_le (m++))
+  have := zero_le m'
+  order
+
 /-- Exercise 2.2.7 (induction from a starting point)
     Compare with Mathlib's {name}`Nat.le_induction`. -/
 theorem Nat.induction_from {n:Nat} {P: Nat → Prop} (hind: ∀ m, P m → P (m++)) :
