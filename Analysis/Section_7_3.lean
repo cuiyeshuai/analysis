@@ -170,47 +170,50 @@ theorem Series.cauchy_criterion {s:Series} (hm: s.m = 1) (hs:s.nonneg) (hmono: �
   have ht: t.nonneg := by intro n; by_cases h: n ≥ 0 <;> simp [t,h]; grind
   have hmono' : ∀ n ≥ 1, ∀ m ≥ n, s.seq m ≤ s.seq n := by
     intro n hn m hm; obtain ⟨ k, rfl ⟩ := Int.le.dest hm; clear hm
-    induction' k with k hk; simp
-    convert (hmono (n+k) (by grind)).trans hk using 2; grind
+    induction k with
+    | zero => simp
+    | succ k hk =>
+      convert (hmono (n+k) (by grind)).trans hk using 2; grind
   have htm : t.m = 0 := by simp [t]
   rw [converges_of_nonneg_iff hs, converges_of_nonneg_iff ht]
   set S := s.partial
   set T := t.partial
   have Lemma_7_3_6 (K:ℕ) : S (2^(K+1) - 1) ≤ T K ∧ T K ≤ 2 * S (2^K) := by
-    induction' K with K hK
-    . simp [S,T,Series.partial, hm, t]; grind
-    observe h2K : 1 ≤ 2^K; observe h2K' : 1 ≤ 2^(K+1)
-    obtain ⟨hK1, hK2⟩ := hK
-    have claim1 : T (K + 1) = T K + 2^(K+1) * s.seq (2^(K+1)) := by apply t.partial_succ; grind
-    have claim2a : S (2^(K+1)) ≥ S (2^K) + 2^K * s.seq (2^(K+1)) := calc
-      _ = S (2^K) + ∑ n ∈ .Ioc (2^K) (2^(K+1)), s.seq n := by
-        have : Disjoint (Finset.Icc s.m (2^K)) (Finset.Ioc (2^K) (2^(K+1))) := by
-          rw [Finset.disjoint_iff_ne]; intro x hx y hy; simp at hx hy; linarith
-        convert Finset.sum_union this
-        ext x; simp; constructor
-        . intro ⟨h1, h2⟩; simp [h1, h2, le_or_gt]
-        rintro (⟨ h1, h2 ⟩ | ⟨ h1, h2 ⟩)
-        . simp [h1,pow_succ']; linarith
-        simp [h2, hm]; grind
-      _ ≥ S (2^K) + ∑ n ∈ .Ioc ((2:ℤ)^K) (2^(K+1)), s.seq (2^(K+1)) := by
-        gcongr with n hn; simp at hn; exact hmono' _ (by grind) _ hn.2
-      _ = _ := by simp [pow_succ']; left; ring_nf; norm_cast
-    have claim2 : 2 * S (2^(K+1)) ≥ 2 * S (2^K) + 2^(K+1) * s.seq (2^(K+1)) := by
-      nth_rewrite 2 [pow_succ']; grind
-    have claim3 : S (2^(K+1+1) - 1) ≤ S (2^(K+1)-1) + 2^(K+1) * s.seq (2^(K+1)) := calc
-      _ = S (2^(K+1)-1) + ∑ n ∈ .Icc (2^(K+1)) (2^(K+1+1)-1), s.seq n := by
-        have : Disjoint (Finset.Icc s.m (2^(K+1)-1)) (Finset.Icc (2^(K+1)) (2^(K+1+1)-1)) := by
-          rw [Finset.disjoint_iff_ne]; intro x hx y hy; simp at hx hy; linarith
-        convert Finset.sum_union this
-        ext; simp; constructor
-        . intro ⟨h1, h2⟩; simp [h1, h2]; omega
-        rintro (⟨ h1, h2 ⟩ | ⟨ h1, h2 ⟩)
-        . simp [h1, pow_succ' _ (K+1)]; linarith
-        simp [h2, hm]; linarith
-      _ ≤ S (2^(K+1)-1) + ∑ n ∈ .Icc ((2:ℤ)^(K+1)) (2^(K+1+1)-1), s.seq (2^(K+1)) := by
-        gcongr with n hn; simp at hn; apply hmono' _ _ _ hn.1; linarith
-      _ = _ := by simp [pow_succ']; left; ring_nf; norm_cast
-    simp; constructor <;> grind
+    induction K with
+    | zero => simp [S,T,Series.partial, hm, t]; grind
+    | succ K hK =>
+      observe h2K : 1 ≤ 2^K; observe h2K' : 1 ≤ 2^(K+1)
+      obtain ⟨hK1, hK2⟩ := hK
+      have claim1 : T (K + 1) = T K + 2^(K+1) * s.seq (2^(K+1)) := by apply t.partial_succ; grind
+      have claim2a : S (2^(K+1)) ≥ S (2^K) + 2^K * s.seq (2^(K+1)) := calc
+        _ = S (2^K) + ∑ n ∈ .Ioc (2^K) (2^(K+1)), s.seq n := by
+          have : Disjoint (Finset.Icc s.m (2^K)) (Finset.Ioc (2^K) (2^(K+1))) := by
+            rw [Finset.disjoint_iff_ne]; intro x hx y hy; simp at hx hy; linarith
+          convert Finset.sum_union this
+          ext x; simp; constructor
+          . intro ⟨h1, h2⟩; simp [h1, h2, le_or_gt]
+          rintro (⟨ h1, h2 ⟩ | ⟨ h1, h2 ⟩)
+          . simp [h1,pow_succ']; linarith
+          simp [h2, hm]; grind
+        _ ≥ S (2^K) + ∑ n ∈ .Ioc ((2:ℤ)^K) (2^(K+1)), s.seq (2^(K+1)) := by
+          gcongr with n hn; simp at hn; exact hmono' _ (by grind) _ hn.2
+        _ = _ := by simp [pow_succ']; left; ring_nf; norm_cast
+      have claim2 : 2 * S (2^(K+1)) ≥ 2 * S (2^K) + 2^(K+1) * s.seq (2^(K+1)) := by
+        nth_rewrite 2 [pow_succ']; grind
+      have claim3 : S (2^(K+1+1) - 1) ≤ S (2^(K+1)-1) + 2^(K+1) * s.seq (2^(K+1)) := calc
+        _ = S (2^(K+1)-1) + ∑ n ∈ .Icc (2^(K+1)) (2^(K+1+1)-1), s.seq n := by
+          have : Disjoint (Finset.Icc s.m (2^(K+1)-1)) (Finset.Icc (2^(K+1)) (2^(K+1+1)-1)) := by
+            rw [Finset.disjoint_iff_ne]; intro x hx y hy; simp at hx hy; linarith
+          convert Finset.sum_union this
+          ext; simp; constructor
+          . intro ⟨h1, h2⟩; simp [h1, h2]; omega
+          rintro (⟨ h1, h2 ⟩ | ⟨ h1, h2 ⟩)
+          . simp [h1, pow_succ' _ (K+1)]; linarith
+          simp [h2, hm]; linarith
+        _ ≤ S (2^(K+1)-1) + ∑ n ∈ .Icc ((2:ℤ)^(K+1)) (2^(K+1+1)-1), s.seq (2^(K+1)) := by
+          gcongr with n hn; simp at hn; apply hmono' _ _ _ hn.1; linarith
+        _ = _ := by simp [pow_succ']; left; ring_nf; norm_cast
+      simp; constructor <;> grind
   constructor
   . intro ⟨ M, hM ⟩; use 2*M; intro N; obtain hN | hN := lt_or_ge N 0
     . simp [T, Series.partial, htm, hN]; convert hM 0; simp [S, Series.partial, hm]
@@ -221,8 +224,11 @@ theorem Series.cauchy_criterion {s:Series} (hm: s.m = 1) (hs:s.nonneg) (hmono: �
   calc
     _ ≤ S (2 ^ (K+1) - 1) := by
       apply partial_of_nonneg hs; rw [hK]
-      generalize K = n; induction' n with n hn; simp
-      simp [pow_succ] at *; linarith
+      generalize K = n
+      induction n with
+      | zero => simp
+      | succ n hn =>
+        simp [pow_succ] at *; linarith
     _ ≤ T K := (Lemma_7_3_6 K).1
     _ ≤ M := hM K
 

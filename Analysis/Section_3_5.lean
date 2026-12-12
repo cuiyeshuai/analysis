@@ -478,28 +478,30 @@ noncomputable abbrev SetTheory.Set.Fin.Fin_equiv_Fin (n:ℕ) : Fin n ≃ _root_.
 theorem SetTheory.Set.finite_choice {n:ℕ} {X: Fin n → Set} (h: ∀ i, X i ≠ ∅) : iProd X ≠ ∅ := by
   -- This proof broadly follows the one in the text
   -- (although it is more convenient to induct from 0 rather than 1)
-  induction' n with n hn
-  . have : Fin 0 = ∅ := by
+  induction n with
+  | zero =>
+    have : Fin 0 = ∅ := by
       rw [eq_empty_iff_forall_notMem]
       grind [specification_axiom'']
     have empty (i:Fin 0) : X i := False.elim (by rw [this] at i; exact not_mem_empty i i.property)
     apply nonempty_of_inhabited (x := tuple empty); rw [mem_iProd]; use empty
-  set X' : Fin n → Set := fun i ↦ X (Fin_embed n (n+1) (by linarith) i)
-  have hX' (i: Fin n) : X' i ≠ ∅ := h _
-  obtain ⟨x'_obj, hx'⟩ := nonempty_def (hn hX')
-  rw [mem_iProd] at hx'; obtain ⟨ x', rfl ⟩ := hx'
-  set last : Fin (n+1) := Fin_mk (n+1) n (by linarith)
-  obtain ⟨a, ha⟩ := nonempty_def (h last)
-  have x : ∀ i, X i := fun i =>
-    if h : i = n then
-      have : i = last := by ext; simpa [←Fin.coe_toNat, last]
-      ⟨a, by grind⟩
-    else
-      have : i < n := lt_of_le_of_ne (Nat.lt_succ_iff.mp (Fin.toNat_lt i)) h
-      let i' := Fin_mk n i this
-      have : X i = X' i' := by simp [X', i', Fin_embed]
-      ⟨x' i', by grind⟩
-  exact nonempty_of_inhabited (tuple_mem_iProd x)
+  | succ n hn =>
+    set X' : Fin n → Set := fun i ↦ X (Fin_embed n (n+1) (by linarith) i)
+    have hX' (i: Fin n) : X' i ≠ ∅ := h _
+    obtain ⟨x'_obj, hx'⟩ := nonempty_def (hn hX')
+    rw [mem_iProd] at hx'; obtain ⟨ x', rfl ⟩ := hx'
+    set last : Fin (n+1) := Fin_mk (n+1) n (by linarith)
+    obtain ⟨a, ha⟩ := nonempty_def (h last)
+    have x : ∀ i, X i := fun i =>
+      if h : i = n then
+        have : i = last := by ext; simpa [←Fin.coe_toNat, last]
+        ⟨a, by grind⟩
+      else
+        have : i < n := lt_of_le_of_ne (Nat.lt_succ_iff.mp (Fin.toNat_lt i)) h
+        let i' := Fin_mk n i this
+        have : X i = X' i' := by simp [X', i', Fin_embed]
+        ⟨x' i', by grind⟩
+    exact nonempty_of_inhabited (tuple_mem_iProd x)
 
 /-- Exercise 3.5.1, second part (requires axiom of regularity) -/
 abbrev OrderedPair.toObject' : OrderedPair ↪ Object where
@@ -1035,12 +1037,14 @@ theorem SetTheory.Set.recursion (X: Set) (f: nat → X → X) (c:X) :
   · exact ⟨ha0, hasucc⟩
   · intro a' ⟨ha'0, ha'succ⟩
     funext n
-    induction' hk : (n : ℕ) with k ih generalizing n
-    · have hn : n = 0 := by
+    induction hk : (n : ℕ) generalizing n with
+    | zero =>
+      have hn : n = 0 := by
         rw [← nat_equiv_coe_of_coe' n, hk]
         rfl
       rw [hn, ha'0, ha0]
-    · have hn : n = ((k + 1 : ℕ) : nat) := by
+    | succ k ih =>
+      have hn : n = ((k + 1 : ℕ) : nat) := by
         rw [← nat_equiv_symm_inj, nat_equiv_coe_of_coe, hk]
       rw [hn, ha'succ k, hasucc k, ih (k : nat) (nat_equiv_coe_of_coe k)]
 
@@ -1059,8 +1063,9 @@ theorem SetTheory.Set.nat_unique (nat':Set) (zero:nat') (succ:nat' → nat')
     constructor
     · constructor
       · intro x1 x2 heq
-        induction' hx1: (x1:ℕ) with i ih generalizing x1 x2
-        · have hx1_zero : x1 = 0 := nat_coe_eq_zero hx1
+        induction hx1 : (x1 : ℕ) generalizing x1 x2 with
+        | zero =>
+          have hx1_zero : x1 = 0 := nat_coe_eq_zero hx1
           rw [hx1_zero, hf.1.1] at heq
           cases hx2 : (x2 : ℕ) with
           | zero => exact hx1_zero.trans (nat_coe_eq_zero hx2).symm
@@ -1068,7 +1073,8 @@ theorem SetTheory.Set.nat_unique (nat':Set) (zero:nat') (succ:nat' → nat')
             have hx2' : x2 = ((j + 1 : ℕ) : nat) := nat_coe_eq hx2
             rw [hx2', hf.1.2 j] at heq
             exact False.elim (succ_ne _ heq.symm)
-        · have hx1' : x1 = ((i + 1 : ℕ) : nat) := nat_coe_eq hx1
+        | succ i ih =>
+          have hx1' : x1 = ((i + 1 : ℕ) : nat) := nat_coe_eq hx1
           rw [hx1', hf.1.2 i] at heq
           cases hx2 : (x2 : ℕ) with
           | zero =>

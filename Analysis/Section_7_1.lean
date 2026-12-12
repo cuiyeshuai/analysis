@@ -96,10 +96,12 @@ theorem concat_finite_series {m n p:ℤ} (hmn: m ≤ n+1) (hpn : n ≤ p) (a: �
   -- [Exercise solution]
   obtain ⟨k, hk⟩ : ∃ k : ℕ, p = n + k := ⟨(p - n).toNat, by omega⟩
   subst hk
-  induction' k with k ih
-  · simp only [Nat.cast_zero, add_zero]
+  induction k with
+  | zero =>
+    simp only [Nat.cast_zero, add_zero]
     rw [sum_of_empty (m := n + 1) (n := n) (by omega), add_zero]
-  · push_cast
+  | succ k ih =>
+    push_cast
     rw [← add_assoc]
     rw [sum_of_nonempty (m := n + 1) (n := n + k) (by omega)]
     rw [sum_of_nonempty (m := m) (n := n + k) (by omega)]
@@ -162,161 +164,162 @@ theorem finite_series_of_rearrange {n:ℕ} {X':Type*} (X: Finset X') (hcard: X.c
     = ∑ i ∈ Icc (1:ℤ) n, (if hi: i ∈ Icc (1:ℤ) n then f (h ⟨ i, hi ⟩) else 0) := by
   -- This proof is written to broadly follow the structure of the original text.
   revert X n; intro n
-  induction' n with n hn
-  . simp
-  intro X hX g h hg hh
-  -- A technical step: we extend g, h to the entire integers using a slightly artificial map π
-  set π : ℤ → Icc (1:ℤ) (n+1) :=
-    fun i ↦ if hi: i ∈ Icc (1:ℤ) (n+1) then ⟨ i, hi ⟩ else ⟨ 1, by simp ⟩
-  have hπ (g : Icc (1:ℤ) (n+1) → X) :
-      ∑ i ∈ Icc (1:ℤ) (n+1), (if hi:i ∈ Icc (1:ℤ) (n+1) then f (g ⟨ i, hi ⟩) else 0)
-      = ∑ i ∈ Icc (1:ℤ) (n+1), f (g (π i)) := by
-    apply sum_congr rfl _
-    intro i hi; simp [hi, π, -mem_Icc]
-  simp [-mem_Icc, hπ]
-  rw [sum_of_nonempty (by linarith) _]
-  set x := g (π (n+1))
-  have ⟨⟨j, hj'⟩, hj⟩ := hh.surjective x
-  simp at hj'; obtain ⟨ hj1, hj2 ⟩ := hj'
-  set h' : ℤ → X := fun i ↦ if (i:ℤ) < j then h (π i) else h (π (i+1))
-  have : ∑ i ∈ Icc (1:ℤ) (n + 1), f (h (π i)) = ∑ i ∈ Icc (1:ℤ) n, f (h' i) + f x := calc
-    _ = ∑ i ∈ Icc (1:ℤ) j, f (h (π i)) + ∑ i ∈ Icc (j+1:ℤ) (n + 1), f (h (π i)) := by
-      symm; apply concat_finite_series <;> linarith
-    _ = ∑ i ∈ Icc (1:ℤ) (j-1), f (h (π i)) + f ( h (π j) )
-        + ∑ i ∈ Icc (j+1:ℤ) (n + 1), f (h (π i)) := by
-      congr; convert sum_of_nonempty _ _ <;> simp [hj1]
-    _ = ∑ i ∈ Icc (1:ℤ) (j-1), f (h (π i)) + f x + ∑ i ∈ Icc (j:ℤ) n, f (h (π (i+1))) := by
-      congr 1
-      . simp [←hj, π,hj1, hj2]
-      symm; convert shift_finite_series _; simp
-    _ = ∑ i ∈ Icc (1:ℤ) (j-1), f (h (π i)) + ∑ i ∈ Icc (j:ℤ) n, f (h (π (i+1))) + f x := by abel
-    _ = ∑ i ∈ Icc (1:ℤ) (j-1), f (h' i) + ∑ i ∈ Icc (j:ℤ) n, f (h' i) + f x := by
-      congr 2
-      all_goals apply sum_congr rfl _; intro i hi; simp [h'] at *
-      . simp [show i < j by linarith]
-      simp [show ¬ i < j by linarith]
-    _ = _ := by congr; convert concat_finite_series _ _ _ <;> linarith
-  rw [this]
-  congr 1
-  have g_ne_x {i:ℤ} (hi : i ∈ Icc (1:ℤ) n) : g (π i) ≠ x := by
-    simp at hi
-    simp [x, hg.injective.eq_iff, π, hi.1, show i ≤ n+1 by linarith]
-    linarith
-  have h'_ne_x {i:ℤ} (hi : i ∈ Icc (1:ℤ) n) : h' i ≠ x := by
-    simp at hi
-    have hi' : 0 ≤ i := by linarith
-    have hi'' : i ≤ n+1 := by linarith
-    by_cases hlt: i < j <;> by_contra! heq
-    all_goals simp [h', hlt, ←hj, hh.injective.eq_iff, ←Subtype.val_inj,
-                    π, hi.1, hi.2, hi',hi''] at heq
-    . linarith
-    contrapose! hlt; linarith
-  set gtil : Icc (1:ℤ) n → X.erase x :=
-    fun i ↦ ⟨ (g (π i)).val, by simp [mem_erase, g_ne_x] ⟩
-  set htil : Icc (1:ℤ) n → X.erase x :=
-    fun i ↦ ⟨ (h' i).val, by simp [mem_erase, h'_ne_x] ⟩
-  set ftil : X.erase x → ℝ := fun y ↦ f y.val
-  have why : Function.Bijective gtil := by
-    -- [Exercise solution]
-    constructor
-    · intro ⟨i₁, hi₁⟩ ⟨i₂, hi₂⟩ heq
-      simp only [mem_Icc] at hi₁ hi₂
-      simp only [gtil, Subtype.mk.injEq] at heq
-      have heq' : g (π i₁) = g (π i₂) := Subtype.ext heq
-      have hpi := hg.injective heq'
-      have h1 : (π i₁).val = i₁ := by simp [π, hi₁.1, show i₁ ≤ (n : ℤ) + 1 by omega]
-      have h2 : (π i₂).val = i₂ := by simp [π, hi₂.1, show i₂ ≤ (n : ℤ) + 1 by omega]
-      exact Subtype.ext (by simp only; rw [← h1, ← h2, hpi])
-    · intro ⟨y, hy⟩
-      simp only [mem_erase, ne_eq] at hy
-      obtain ⟨hy_ne, hy_X⟩ := hy
-      obtain ⟨⟨k, hk⟩, hgk⟩ := hg.surjective ⟨y, hy_X⟩
-      simp only [mem_Icc] at hk
-      have hk_ne : k ≠ (n : ℤ) + 1 := by
-        intro hkn
-        subst hkn
-        have hx : g (π (n + 1)) = ⟨y, hy_X⟩ := by
-          convert hgk using 2
-          simp [π]
-        exact hy_ne (congrArg Subtype.val hx).symm
-      have hk' : k ∈ Icc (1:ℤ) n := by simp [mem_Icc]; omega
-      refine ⟨⟨k, hk'⟩, ?_⟩
-      simp only [gtil, Subtype.mk.injEq]
-      have hpi : π k = ⟨k, by simp [mem_Icc]; omega⟩ := by
-        simp [π, hk.1, show k ≤ (n : ℤ) + 1 by omega]
-      rw [hpi]
-      exact congrArg Subtype.val hgk
-  have why2 : Function.Bijective htil := by
-    -- [Exercise solution]
-    constructor
-    · intro ⟨i₁, hi₁⟩ ⟨i₂, hi₂⟩ heq
-      simp only [mem_Icc] at hi₁ hi₂
-      simp only [htil, Subtype.mk.injEq] at heq
-      have heq' : h' i₁ = h' i₂ := Subtype.ext heq
-      have hpi1 : π i₁ = ⟨i₁, by simp [mem_Icc]; omega⟩ := by
-        simp [π, hi₁.1, show i₁ ≤ (n : ℤ) + 1 by omega]
-      have hpi2 : π i₂ = ⟨i₂, by simp [mem_Icc]; omega⟩ := by
-        simp [π, hi₂.1, show i₂ ≤ (n : ℤ) + 1 by omega]
-      have hpi1' : π (i₁ + 1) = ⟨i₁ + 1, by simp [mem_Icc]; omega⟩ := by
-        simp [π, show (1 : ℤ) ≤ i₁ + 1 by omega, show i₁ + 1 ≤ (n : ℤ) + 1 by omega]
-      have hpi2' : π (i₂ + 1) = ⟨i₂ + 1, by simp [mem_Icc]; omega⟩ := by
-        simp [π, show (1 : ℤ) ≤ i₂ + 1 by omega, show i₂ + 1 ≤ (n : ℤ) + 1 by omega]
-      by_cases h1 : i₁ < j <;> by_cases h2 : i₂ < j
-      · simp only [h', h1, h2, ↓reduceIte] at heq'
-        have := congrArg Subtype.val (hh.injective heq')
-        rw [hpi1, hpi2] at this
-        simp only at this
-        exact Subtype.ext this
-      · simp only [h', h1, h2, ↓reduceIte] at heq'
-        have := congrArg Subtype.val (hh.injective heq')
-        rw [hpi1, hpi2'] at this
-        simp only at this
-        omega
-      · simp only [h', h1, h2, ↓reduceIte] at heq'
-        have := congrArg Subtype.val (hh.injective heq')
-        rw [hpi1', hpi2] at this
-        simp only at this
-        omega
-      · simp only [h', h1, h2, ↓reduceIte] at heq'
-        have := congrArg Subtype.val (hh.injective heq')
-        rw [hpi1', hpi2'] at this
-        simp only at this
-        exact Subtype.ext (by simp only; omega)
-    · intro ⟨y, hy⟩
-      simp only [mem_erase, ne_eq] at hy
-      obtain ⟨hy_ne, hy_X⟩ := hy
-      obtain ⟨⟨k, hk⟩, hhk⟩ := hh.surjective ⟨y, hy_X⟩
-      simp only [mem_Icc] at hk
-      have hk_ne : k ≠ j := by
-        intro hkj
-        subst hkj
-        have : h ⟨k, by simp [mem_Icc]; omega⟩ = x := by
-          rw [← hj]
-        rw [hhk] at this
-        exact hy_ne (congrArg Subtype.val this)
-      by_cases hkj : k < j
-      · have hk' : k ∈ Icc (1:ℤ) n := by simp [mem_Icc]; omega
+  induction n with
+  | zero => simp
+  | succ n hn =>
+    intro X hX g h hg hh
+    -- A technical step: we extend g, h to the entire integers using a slightly artificial map π
+    set π : ℤ → Icc (1:ℤ) (n+1) :=
+      fun i ↦ if hi: i ∈ Icc (1:ℤ) (n+1) then ⟨ i, hi ⟩ else ⟨ 1, by simp ⟩
+    have hπ (g : Icc (1:ℤ) (n+1) → X) :
+        ∑ i ∈ Icc (1:ℤ) (n+1), (if hi:i ∈ Icc (1:ℤ) (n+1) then f (g ⟨ i, hi ⟩) else 0)
+        = ∑ i ∈ Icc (1:ℤ) (n+1), f (g (π i)) := by
+      apply sum_congr rfl _
+      intro i hi; simp [hi, π, -mem_Icc]
+    simp [-mem_Icc, hπ]
+    rw [sum_of_nonempty (by linarith) _]
+    set x := g (π (n+1))
+    have ⟨⟨j, hj'⟩, hj⟩ := hh.surjective x
+    simp at hj'; obtain ⟨ hj1, hj2 ⟩ := hj'
+    set h' : ℤ → X := fun i ↦ if (i:ℤ) < j then h (π i) else h (π (i+1))
+    have : ∑ i ∈ Icc (1:ℤ) (n + 1), f (h (π i)) = ∑ i ∈ Icc (1:ℤ) n, f (h' i) + f x := calc
+      _ = ∑ i ∈ Icc (1:ℤ) j, f (h (π i)) + ∑ i ∈ Icc (j+1:ℤ) (n + 1), f (h (π i)) := by
+        symm; apply concat_finite_series <;> linarith
+      _ = ∑ i ∈ Icc (1:ℤ) (j-1), f (h (π i)) + f ( h (π j) )
+          + ∑ i ∈ Icc (j+1:ℤ) (n + 1), f (h (π i)) := by
+        congr; convert sum_of_nonempty _ _ <;> simp [hj1]
+      _ = ∑ i ∈ Icc (1:ℤ) (j-1), f (h (π i)) + f x + ∑ i ∈ Icc (j:ℤ) n, f (h (π (i+1))) := by
+        congr 1
+        . simp [←hj, π,hj1, hj2]
+        symm; convert shift_finite_series _; simp
+      _ = ∑ i ∈ Icc (1:ℤ) (j-1), f (h (π i)) + ∑ i ∈ Icc (j:ℤ) n, f (h (π (i+1))) + f x := by abel
+      _ = ∑ i ∈ Icc (1:ℤ) (j-1), f (h' i) + ∑ i ∈ Icc (j:ℤ) n, f (h' i) + f x := by
+        congr 2
+        all_goals apply sum_congr rfl _; intro i hi; simp [h'] at *
+        . simp [show i < j by linarith]
+        simp [show ¬ i < j by linarith]
+      _ = _ := by congr; convert concat_finite_series _ _ _ <;> linarith
+    rw [this]
+    congr 1
+    have g_ne_x {i:ℤ} (hi : i ∈ Icc (1:ℤ) n) : g (π i) ≠ x := by
+      simp at hi
+      simp [x, hg.injective.eq_iff, π, hi.1, show i ≤ n+1 by linarith]
+      linarith
+    have h'_ne_x {i:ℤ} (hi : i ∈ Icc (1:ℤ) n) : h' i ≠ x := by
+      simp at hi
+      have hi' : 0 ≤ i := by linarith
+      have hi'' : i ≤ n+1 := by linarith
+      by_cases hlt: i < j <;> by_contra! heq
+      all_goals simp [h', hlt, ←hj, hh.injective.eq_iff, ←Subtype.val_inj,
+                      π, hi.1, hi.2, hi',hi''] at heq
+      . linarith
+      contrapose! hlt; linarith
+    set gtil : Icc (1:ℤ) n → X.erase x :=
+      fun i ↦ ⟨ (g (π i)).val, by simp [mem_erase, g_ne_x] ⟩
+    set htil : Icc (1:ℤ) n → X.erase x :=
+      fun i ↦ ⟨ (h' i).val, by simp [mem_erase, h'_ne_x] ⟩
+    set ftil : X.erase x → ℝ := fun y ↦ f y.val
+    have why : Function.Bijective gtil := by
+      -- [Exercise solution]
+      constructor
+      · intro ⟨i₁, hi₁⟩ ⟨i₂, hi₂⟩ heq
+        simp only [mem_Icc] at hi₁ hi₂
+        simp only [gtil, Subtype.mk.injEq] at heq
+        have heq' : g (π i₁) = g (π i₂) := Subtype.ext heq
+        have hpi := hg.injective heq'
+        have h1 : (π i₁).val = i₁ := by simp [π, hi₁.1, show i₁ ≤ (n : ℤ) + 1 by omega]
+        have h2 : (π i₂).val = i₂ := by simp [π, hi₂.1, show i₂ ≤ (n : ℤ) + 1 by omega]
+        exact Subtype.ext (by simp only; rw [← h1, ← h2, hpi])
+      · intro ⟨y, hy⟩
+        simp only [mem_erase, ne_eq] at hy
+        obtain ⟨hy_ne, hy_X⟩ := hy
+        obtain ⟨⟨k, hk⟩, hgk⟩ := hg.surjective ⟨y, hy_X⟩
+        simp only [mem_Icc] at hk
+        have hk_ne : k ≠ (n : ℤ) + 1 := by
+          intro hkn
+          subst hkn
+          have hx : g (π (n + 1)) = ⟨y, hy_X⟩ := by
+            convert hgk using 2
+            simp [π]
+          exact hy_ne (congrArg Subtype.val hx).symm
+        have hk' : k ∈ Icc (1:ℤ) n := by simp [mem_Icc]; omega
         refine ⟨⟨k, hk'⟩, ?_⟩
-        simp only [htil, h', hkj, ↓reduceIte, Subtype.mk.injEq]
+        simp only [gtil, Subtype.mk.injEq]
         have hpi : π k = ⟨k, by simp [mem_Icc]; omega⟩ := by
           simp [π, hk.1, show k ≤ (n : ℤ) + 1 by omega]
         rw [hpi]
-        exact congrArg Subtype.val hhk
-      · have hk' : k - 1 ∈ Icc (1:ℤ) n := by simp [mem_Icc]; omega
-        have hk_not : ¬ (k - 1 < j) := by omega
-        refine ⟨⟨k - 1, hk'⟩, ?_⟩
-        simp only [htil, h', hk_not, ↓reduceIte, sub_add_cancel, Subtype.mk.injEq]
-        have hpi : π k = ⟨k, by simp [mem_Icc]; omega⟩ := by
-          simp [π, hk.1, show k ≤ (n : ℤ) + 1 by omega]
-        rw [hpi]
-        exact congrArg Subtype.val hhk
-  calc
-    _ = ∑ i ∈ Icc (1:ℤ) n, if hi: i ∈ Icc (1:ℤ) n then ftil (gtil ⟨ i, hi ⟩ ) else 0 := by
-      apply sum_congr rfl; grind
-    _ = ∑ i ∈ Icc (1:ℤ) n, if hi: i ∈ Icc (1:ℤ) n then ftil (htil ⟨ i, hi ⟩ ) else 0 := by
-      convert hn _ _ gtil htil why why2
-      rw [Finset.card_erase_of_mem _, hX] <;> simp
-    _ = _ := by apply sum_congr rfl; grind
+        exact congrArg Subtype.val hgk
+    have why2 : Function.Bijective htil := by
+      -- [Exercise solution]
+      constructor
+      · intro ⟨i₁, hi₁⟩ ⟨i₂, hi₂⟩ heq
+        simp only [mem_Icc] at hi₁ hi₂
+        simp only [htil, Subtype.mk.injEq] at heq
+        have heq' : h' i₁ = h' i₂ := Subtype.ext heq
+        have hpi1 : π i₁ = ⟨i₁, by simp [mem_Icc]; omega⟩ := by
+          simp [π, hi₁.1, show i₁ ≤ (n : ℤ) + 1 by omega]
+        have hpi2 : π i₂ = ⟨i₂, by simp [mem_Icc]; omega⟩ := by
+          simp [π, hi₂.1, show i₂ ≤ (n : ℤ) + 1 by omega]
+        have hpi1' : π (i₁ + 1) = ⟨i₁ + 1, by simp [mem_Icc]; omega⟩ := by
+          simp [π, show (1 : ℤ) ≤ i₁ + 1 by omega, show i₁ + 1 ≤ (n : ℤ) + 1 by omega]
+        have hpi2' : π (i₂ + 1) = ⟨i₂ + 1, by simp [mem_Icc]; omega⟩ := by
+          simp [π, show (1 : ℤ) ≤ i₂ + 1 by omega, show i₂ + 1 ≤ (n : ℤ) + 1 by omega]
+        by_cases h1 : i₁ < j <;> by_cases h2 : i₂ < j
+        · simp only [h', h1, h2, ↓reduceIte] at heq'
+          have := congrArg Subtype.val (hh.injective heq')
+          rw [hpi1, hpi2] at this
+          simp only at this
+          exact Subtype.ext this
+        · simp only [h', h1, h2, ↓reduceIte] at heq'
+          have := congrArg Subtype.val (hh.injective heq')
+          rw [hpi1, hpi2'] at this
+          simp only at this
+          omega
+        · simp only [h', h1, h2, ↓reduceIte] at heq'
+          have := congrArg Subtype.val (hh.injective heq')
+          rw [hpi1', hpi2] at this
+          simp only at this
+          omega
+        · simp only [h', h1, h2, ↓reduceIte] at heq'
+          have := congrArg Subtype.val (hh.injective heq')
+          rw [hpi1', hpi2'] at this
+          simp only at this
+          exact Subtype.ext (by simp only; omega)
+      · intro ⟨y, hy⟩
+        simp only [mem_erase, ne_eq] at hy
+        obtain ⟨hy_ne, hy_X⟩ := hy
+        obtain ⟨⟨k, hk⟩, hhk⟩ := hh.surjective ⟨y, hy_X⟩
+        simp only [mem_Icc] at hk
+        have hk_ne : k ≠ j := by
+          intro hkj
+          subst hkj
+          have : h ⟨k, by simp [mem_Icc]; omega⟩ = x := by
+            rw [← hj]
+          rw [hhk] at this
+          exact hy_ne (congrArg Subtype.val this)
+        by_cases hkj : k < j
+        · have hk' : k ∈ Icc (1:ℤ) n := by simp [mem_Icc]; omega
+          refine ⟨⟨k, hk'⟩, ?_⟩
+          simp only [htil, h', hkj, ↓reduceIte, Subtype.mk.injEq]
+          have hpi : π k = ⟨k, by simp [mem_Icc]; omega⟩ := by
+            simp [π, hk.1, show k ≤ (n : ℤ) + 1 by omega]
+          rw [hpi]
+          exact congrArg Subtype.val hhk
+        · have hk' : k - 1 ∈ Icc (1:ℤ) n := by simp [mem_Icc]; omega
+          have hk_not : ¬ (k - 1 < j) := by omega
+          refine ⟨⟨k - 1, hk'⟩, ?_⟩
+          simp only [htil, h', hk_not, ↓reduceIte, sub_add_cancel, Subtype.mk.injEq]
+          have hpi : π k = ⟨k, by simp [mem_Icc]; omega⟩ := by
+            simp [π, hk.1, show k ≤ (n : ℤ) + 1 by omega]
+          rw [hpi]
+          exact congrArg Subtype.val hhk
+    calc
+      _ = ∑ i ∈ Icc (1:ℤ) n, if hi: i ∈ Icc (1:ℤ) n then ftil (gtil ⟨ i, hi ⟩ ) else 0 := by
+        apply sum_congr rfl; grind
+      _ = ∑ i ∈ Icc (1:ℤ) n, if hi: i ∈ Icc (1:ℤ) n then ftil (htil ⟨ i, hi ⟩ ) else 0 := by
+        convert hn _ _ gtil htil why why2
+        rw [Finset.card_erase_of_mem _, hX] <;> simp
+      _ = _ := by apply sum_congr rfl; grind
 
 /--
   This fact ensures that Definition 7.1.6 would be well-defined even if we did not appeal to the
@@ -401,48 +404,51 @@ theorem finite_series_of_finite_series {XX YY:Type*} (X: Finset XX) (Y: Finset Y
   (f: XX × YY → ℝ) :
     ∑ x ∈ X, ∑ y ∈ Y, f (x, y) = ∑ z ∈ X.product Y, f z := by
   generalize h: X.card = n
-  revert X; induction' n with n hn
-  . -- [Exercise solution]
+  revert X
+  induction n with
+  | zero =>
+    -- [Exercise solution]
     intro X hX
     have hX_empty : X = ∅ := card_eq_zero.mp hX
     subst hX_empty
     simp [empty_product]
-  intro X hX
-  have hnon : X.Nonempty := by grind [card_ne_zero]
-  obtain ⟨x₀, hx₀⟩ := hnon.exists_mem
-  set X' := X.erase x₀
-  have hcard : X'.card = n := by simp [X', card_erase_of_mem hx₀, hX]
-  have hunion : X = X' ∪ {x₀} := by ext x; by_cases x = x₀ <;> grind
-  have hdisj : Disjoint X' {x₀} := by simp [X']
-  calc
-    _ = ∑ x ∈ X', ∑ y ∈ Y, f (x, y) + ∑ x ∈ {x₀}, ∑ y ∈ Y, f (x, y) := by
-      convert finite_series_of_disjoint_union hdisj _
-    _ = ∑ x ∈ X', ∑ y ∈ Y, f (x, y) + ∑ y ∈ Y, f (x₀, y) := by
-      rw [finite_series_of_singleton]
-    _ = ∑ z ∈ X'.product Y, f z + ∑ y ∈ Y, f (x₀, y) := by rw [hn X' hcard]
-    _ = ∑ z ∈ X'.product Y, f z + ∑ z ∈ .product {x₀} Y, f z := by
-      congr 1
-      rw [finite_series_of_fintype, finite_series_of_fintype f]
-      set π : Finset.product {x₀} Y → Y :=
-        fun z ↦ ⟨ z.val.2, by obtain ⟨ z, hz ⟩ := z; simp at hz ⊢; grind ⟩
-      have hπ : Function.Bijective π := by
-        constructor
-        . intro ⟨ ⟨ x, y ⟩, hz ⟩ ⟨ ⟨ x', y' ⟩, hz' ⟩ hzz'; simp [π] at hz hz' hzz' ⊢; grind
-        intro ⟨ y, hy ⟩; use ⟨ (x₀, y), by simp [hy] ⟩
-      convert map_finite_series _ hπ with z
-      obtain ⟨⟨x, y⟩, hz ⟩ := z
-      simp at hz ⊢; grind
-    _ = _ := by
-      symm; convert finite_series_of_disjoint_union _ _
-      . -- [Exercise solution]
-        ext ⟨x, y⟩
-        simp [hunion]
-        tauto
-      -- [Exercise solution]
-      rw [disjoint_left]
-      intro ⟨x, y⟩ hx₁ hx₂
-      simp [X'] at hx₁ hx₂
-      exact hx₁.1.1 hx₂.2.symm
+  | succ n hn =>
+    intro X hX
+    have hnon : X.Nonempty := by grind [card_ne_zero]
+    obtain ⟨x₀, hx₀⟩ := hnon.exists_mem
+    set X' := X.erase x₀
+    have hcard : X'.card = n := by simp [X', card_erase_of_mem hx₀, hX]
+    have hunion : X = X' ∪ {x₀} := by ext x; by_cases x = x₀ <;> grind
+    have hdisj : Disjoint X' {x₀} := by simp [X']
+    calc
+      _ = ∑ x ∈ X', ∑ y ∈ Y, f (x, y) + ∑ x ∈ {x₀}, ∑ y ∈ Y, f (x, y) := by
+        convert finite_series_of_disjoint_union hdisj _
+      _ = ∑ x ∈ X', ∑ y ∈ Y, f (x, y) + ∑ y ∈ Y, f (x₀, y) := by
+        rw [finite_series_of_singleton]
+      _ = ∑ z ∈ X'.product Y, f z + ∑ y ∈ Y, f (x₀, y) := by rw [hn X' hcard]
+      _ = ∑ z ∈ X'.product Y, f z + ∑ z ∈ .product {x₀} Y, f z := by
+        congr 1
+        rw [finite_series_of_fintype, finite_series_of_fintype f]
+        set π : Finset.product {x₀} Y → Y :=
+          fun z ↦ ⟨ z.val.2, by obtain ⟨ z, hz ⟩ := z; simp at hz ⊢; grind ⟩
+        have hπ : Function.Bijective π := by
+          constructor
+          . intro ⟨ ⟨ x, y ⟩, hz ⟩ ⟨ ⟨ x', y' ⟩, hz' ⟩ hzz'; simp [π] at hz hz' hzz' ⊢; grind
+          intro ⟨ y, hy ⟩; use ⟨ (x₀, y), by simp [hy] ⟩
+        convert map_finite_series _ hπ with z
+        obtain ⟨⟨x, y⟩, hz ⟩ := z
+        simp at hz ⊢; grind
+      _ = _ := by
+        symm; convert finite_series_of_disjoint_union _ _
+        . -- [Exercise solution]
+          ext ⟨x, y⟩
+          simp [hunion]
+          tauto
+        -- [Exercise solution]
+        rw [disjoint_left]
+        intro ⟨x, y⟩ hx₁ hx₂
+        simp [X'] at hx₁ hx₂
+        exact hx₁.1.1 hx₂.2.symm
 
 /-- Corollary 7.1.14 (Fubini's theorem for finite series). -/
 theorem finite_series_refl {XX YY:Type*} (X: Finset XX) (Y: Finset YY) (f: XX × YY → ℝ) :

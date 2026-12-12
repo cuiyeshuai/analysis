@@ -4,19 +4,21 @@ import Mathlib.Tactic
 
 theorem finite_choice {X:Type*} {f:X → ℕ} {N:ℕ} (h: ∀ n < N, ∃ x, f x = n) :
   ∃ g: Fin N → X, ∀ n, f (g n) = n := by
-  induction' N with N ih
-  . simp only [IsEmpty.forall_iff, exists_const]
-  specialize ih ?_
-  . intro n hn; exact h n (Nat.lt_add_right 1 hn)
-  obtain ⟨ g, hg ⟩ := ih
-  obtain ⟨ x, hx ⟩ := h N (Nat.lt_add_one N)
-  set g' : Fin (N+1) → X := fun n ↦ if h:n.val < N then g ⟨ n.val, h ⟩ else x
-  use g'
-  intro n; by_cases h:n.val < N
-  . simp only [g', dite_eq_left h, hg]
-  convert hx
-  . simp only [g', dite_eq_right h]
-  exact Nat.eq_of_lt_succ_of_not_lt n.isLt h
+  induction N with
+  | zero =>
+    simp only [IsEmpty.forall_iff, exists_const]
+  | succ N ih =>
+    specialize ih ?_
+    . intro n hn; exact h n (Nat.lt_add_right 1 hn)
+    obtain ⟨ g, hg ⟩ := ih
+    obtain ⟨ x, hx ⟩ := h N (Nat.lt_add_one N)
+    set g' : Fin (N+1) → X := fun n ↦ if h:n.val < N then g ⟨ n.val, h ⟩ else x
+    use g'
+    intro n; by_cases h:n.val < N
+    . simp only [g', dite_eq_left h, hg]
+    convert hx
+    . simp only [g', dite_eq_right h]
+    exact Nat.eq_of_lt_succ_of_not_lt n.isLt h
 
 lemma sec_ex {α β:Type*} [Fintype β] [DecidableEq β] (f : α → β) (h : ∀ b: β, ∃ a : α, f a = b) : ∃ s :β → α, f ∘ s = id := by
   set N := Fintype.card β
@@ -36,22 +38,24 @@ lemma sec_ex {α β:Type*} [Fintype β] [DecidableEq β] (f : α → β) (h : �
 
 def finite_choice_trunc {X:Type*} {f:X → ℕ} {N:ℕ} (h: ∀ n < N, Trunc {x // f x = n}) :
   Trunc {g: Fin N → X // ∀ n, f (g n) = n} := by
-  induction' N with N ih
-  . apply Trunc.mk
+  induction N with
+  | zero =>
+    apply Trunc.mk
     refine ⟨ Fin.elim0, ?_ ⟩
     simp only [IsEmpty.forall_iff]
-  specialize ih ?_
-  . intro n hn; exact h n (Nat.lt_add_right 1 hn)
-  apply Trunc.bind ih; intro ⟨ g, hg ⟩
-  apply Trunc.bind (h N (Nat.lt_add_one N)); intro ⟨ x, hx ⟩
-  set g' : Fin (N+1) → X := fun n ↦ if h:n.val < N then g ⟨ n.val, h ⟩ else x
-  apply Trunc.mk
-  use g'
-  intro n; by_cases h:n.val < N
-  . simp only [g', dite_eq_left h, hg]
-  convert hx
-  . simp only [g', dite_eq_right h]
-  exact Nat.eq_of_lt_succ_of_not_lt n.isLt h
+  | succ N ih =>
+    specialize ih ?_
+    . intro n hn; exact h n (Nat.lt_add_right 1 hn)
+    apply Trunc.bind ih; intro ⟨ g, hg ⟩
+    apply Trunc.bind (h N (Nat.lt_add_one N)); intro ⟨ x, hx ⟩
+    set g' : Fin (N+1) → X := fun n ↦ if h:n.val < N then g ⟨ n.val, h ⟩ else x
+    apply Trunc.mk
+    use g'
+    intro n; by_cases h:n.val < N
+    . simp only [g', dite_eq_left h, hg]
+    convert hx
+    . simp only [g', dite_eq_right h]
+    exact Nat.eq_of_lt_succ_of_not_lt n.isLt h
 
 def sec_ex_trunc {α β:Type*} [Fintype β] [DecidableEq β] (f : α → β) (h : ∀ b, Trunc { a // f a = b}) : Trunc { s // f ∘ s = id } := by
   set N := Fintype.card β

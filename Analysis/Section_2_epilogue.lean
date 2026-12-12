@@ -45,30 +45,38 @@ abbrev Chapter2.Nat.equivNat : Chapter2.Nat ≃ ℕ where
   toFun := toNat
   invFun n := (n:Chapter2.Nat)
   left_inv n := by
-    induction' n with k hk; rfl
-    simp [hk]
-    rw [succ_eq_add_one]
+    induction n with
+    | zero => rfl
+    | succ k hk =>
+      simp [hk]
+      rw [succ_eq_add_one]
   right_inv n := by
-    induction' n with k hk; rfl
-    simp [←succ_eq_add_one, hk]
+    induction n with
+    | zero => rfl
+    | succ k hk =>
+      simp [←succ_eq_add_one, hk]
 
 /-- The conversion preserves addition. -/
 abbrev Chapter2.Nat.map_add : ∀ (n m : Nat), (n + m).toNat = n.toNat + m.toNat := by
   intro n m
-  induction' n with k hk
-  · rw [show zero = 0 from rfl, zero_add, _root_.Nat.zero_add]
-  -- [Exercise solution]
-  rw [show succ k = k++ from rfl, succ_add, succ_toNat, succ_toNat, hk]
-  ring
+  induction n with
+  | zero =>
+    rw [show zero = 0 from rfl, zero_add, _root_.Nat.zero_add]
+  | succ k hk =>
+    -- [Exercise solution]
+    rw [show succ k = k++ from rfl, succ_add, succ_toNat, succ_toNat, hk]
+    ring
 
 /-- The conversion preserves multiplication. -/
 abbrev Chapter2.Nat.map_mul : ∀ (n m : Nat), (n * m).toNat = n.toNat * m.toNat := by
   intro n m
   -- [Exercise solution]
-  induction' n with k hk
-  · rw [show zero = 0 from rfl, zero_mul, zero_toNat, _root_.Nat.zero_mul]
-  rw [show succ k = k++ from rfl, succ_mul, map_add, succ_toNat, hk]
-  ring
+  induction n with
+  | zero =>
+    rw [show zero = 0 from rfl, zero_mul, zero_toNat, _root_.Nat.zero_mul]
+  | succ k hk =>
+    rw [show succ k = k++ from rfl, succ_mul, map_add, succ_toNat, hk]
+    ring
 
 /-- The conversion preserves order. -/
 abbrev Chapter2.Nat.map_le_map_iff : ∀ {n m : Nat}, n.toNat ≤ m.toNat ↔ n ≤ m := by
@@ -99,10 +107,12 @@ abbrev Chapter2.Nat.equivNat_ordered_ring : Chapter2.Nat ≃+*o ℕ where
 lemma Chapter2.Nat.pow_eq_pow (n m : Chapter2.Nat) :
     n.toNat ^ m.toNat = (n^m).toNat := by
   -- [Exercise solution]
-  induction' m with k hk
-  · rw [show zero = 0 from rfl, zero_toNat, pow_zero]
+  induction m with
+  | zero =>
+    rw [show zero = 0 from rfl, zero_toNat, pow_zero]
     rfl
-  rw [show succ k = k++ from rfl, succ_toNat, pow_succ, map_mul, ← hk, _root_.Nat.pow_succ]
+  | succ k hk =>
+    rw [show succ k = k++ from rfl, succ_toNat, pow_succ, map_mul, ← hk, _root_.Nat.pow_succ]
 
 
 /-- The Peano axioms for an abstract type {name}`Nat` -/
@@ -145,15 +155,17 @@ abbrev natCast (P : PeanoAxioms) : ℕ → P.Nat := fun n ↦ match n with
 theorem natCast_injective (P : PeanoAxioms) : Function.Injective P.natCast := by
   -- [Exercise solution]
   intro n m h
-  induction' n with k ih generalizing m
-  · cases m with
+  induction n generalizing m with
+  | zero =>
+    cases m with
     | zero => rfl
     | succ j => exact False.elim (P.succ_ne (P.natCast j) h.symm)
-  cases m with
-  | zero => exact False.elim (P.succ_ne (P.natCast k) h)
-  | succ j =>
-    congr 1
-    exact ih (P.succ_cancel h)
+  | succ k ih =>
+    cases m with
+    | zero => exact False.elim (P.succ_ne (P.natCast k) h)
+    | succ j =>
+      congr 1
+      exact ih (P.succ_cancel h)
 
 /-- One can start the proof here with {syntax tactic}`unfold Function.Surjective`, although it is not strictly necessary. -/
 theorem natCast_surjective (P : PeanoAxioms) : Function.Surjective P.natCast := by

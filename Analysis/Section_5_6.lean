@@ -34,7 +34,10 @@ lemma Real.pow_zero (x: Real) : x ^ 0 = 1 := rfl
 
 lemma Real.pow_succ (x: Real) (n:ℕ) : x ^ (n+1) = (x ^ n) * x := rfl
 
-lemma Real.pow_of_coe (q: ℚ) (n:ℕ) : (q:Real) ^ n = (q ^ n:ℚ) := by induction' n with n hn <;> simp
+lemma Real.pow_of_coe (q: ℚ) (n:ℕ) : (q:Real) ^ n = (q ^ n:ℚ) := by
+  induction n with
+  | zero => simp
+  | succ n _ => simp
 
 /- The claims below can be handled easily by existing Mathlib API (as `Real` already is known
 to be a `Field`), but the spirit of the exercises is to adapt the proofs of

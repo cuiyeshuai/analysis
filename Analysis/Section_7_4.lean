@@ -337,8 +337,9 @@ theorem Series.ex_7_4_4_sum : (a_7_4_4 : Series).sum > 0 := by
     exact Series.partial_succ (a_7_4_4 : Series) hk
   have h_odd : ∀ k : ℕ, (1 / 6 : ℝ) ≤ S (2 * k + 1) := by
     intro k
-    induction' k with k hk
-    · have hm1 : S (-1) = 0 := Series.partial_of_lt (by simp)
+    induction k with
+    | zero =>
+      have hm1 : S (-1) = 0 := Series.partial_of_lt (by simp)
       have h0 := hpartial_succ (-1) (by omega)
       rw [show (-1 : ℤ) + 1 = 0 by norm_num] at h0
       have h1 := hpartial_succ 0 (by omega)
@@ -347,7 +348,8 @@ theorem Series.ex_7_4_4_sum : (a_7_4_4 : Series).sum > 0 := by
       have hs1 : (a_7_4_4 : Series).seq 1 = -1 / 3 := by simp [a_7_4_4]; norm_num
       rw [show 2 * ((0 : ℕ) : ℤ) + 1 = 1 by norm_num, h1, h0, hm1, hs0, hs1]
       norm_num
-    · have h1 := hpartial_succ (2 * k + 1) (by omega)
+    | succ k hk =>
+      have h1 := hpartial_succ (2 * k + 1) (by omega)
       rw [show (2 * (k : ℤ) + 1) + 1 = 2 * k + 2 by omega] at h1
       have h2 := hpartial_succ (2 * k + 2) (by omega)
       rw [show (2 * (k : ℤ) + 2) + 1 = 2 * ↑(k + 1) + 1 by omega] at h2
@@ -497,8 +499,9 @@ private lemma Series.ex_7_4_4'_aux :
     exact h
   have hpartial_block : ∀ k : ℕ, Sb (3 * k + 2) = Snc k := by
     intro k
-    induction' k with k hk
-    · have hm1 : Sb (-1) = 0 := Series.partial_of_lt (by simp)
+    induction k with
+    | zero =>
+      have hm1 : Sb (-1) = 0 := Series.partial_of_lt (by simp)
       have hb0 : Sb 0 = b 0 := by
         have h := hSb_succ 0
         rw [show ((0 : ℕ) : ℤ) - 1 = -1 by norm_num, hm1, zero_add] at h
@@ -519,7 +522,8 @@ private lemma Series.ex_7_4_4'_aux :
       have hblk := hb_block 0
       simp only [Nat.mul_zero, Nat.zero_add] at hblk
       rw [show (3 * ((0 : ℕ) : ℤ) + 2 : ℤ) = 2 by rfl, show ((0 : ℕ) : ℤ) = 0 by rfl, hb2, hnc0, hblk]
-    · have hb3 : Sb (3 * k + 3) = Sb (3 * k + 2) + b (3 * k + 3) := by
+    | succ k hk =>
+      have hb3 : Sb (3 * k + 3) = Sb (3 * k + 2) + b (3 * k + 3) := by
         have h := hSb_succ (3 * k + 3)
         rw [show (↑(3 * k + 3) : ℤ) - 1 = 3 * k + 2 by omega] at h
         simpa [show (↑(3 * k + 3) : ℤ) = 3 * k + 3 by omega] using h

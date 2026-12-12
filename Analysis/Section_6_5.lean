@@ -68,9 +68,10 @@ theorem Sequence.lim_of_power_decay {k:ℕ} :
     simp
   apply convergent_of_antitone ha at ha'
   have hpow (n:ℕ): (a^(n+1)).Convergent ∧ lim (a^(n+1)) = (lim a)^(n+1) := by
-    induction' n with n ih
-    . simp [ha', -dite_pow]
-    rw [pow_succ]; convert lim_mul ih.1 ha' using 1; rw [ih.2]; grind
+    induction n with
+    | zero => simp [ha', -dite_pow]
+    | succ n ih =>
+      rw [pow_succ]; convert lim_mul ih.1 ha' using 1; rw [ih.2]; grind
   have hlim : (lim a)^(k+1) = 0 := by
     rw [←(hpow k).2]; convert lim_harmonic.2; ext; rfl
     simp only [HPow.hPow, Pow.pow, a]; split_ifs with h

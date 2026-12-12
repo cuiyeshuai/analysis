@@ -143,10 +143,12 @@ theorem Real.upperBound_between {E: Set Real} {n:ℕ} {L K:ℤ} (hLK: L < K)
     have hclaim : ∀ k : ℕ, 1 ≤ k → P (L' + k) →
         ∃ m, L' < m ∧ m ≤ L' + k ∧ P m ∧ ¬ P (m - 1) := by
       intro k hk hPk
-      induction' k, hk using Nat.le_induction with k hk ih
-      · refine ⟨L' + 1, by omega, by omega, hPk, ?_⟩
+      induction k, hk using Nat.le_induction with
+      | base =>
+        refine ⟨L' + 1, by omega, by omega, hPk, ?_⟩
         simpa using hPL'
-      · by_cases hP_prev : P (L' + k)
+      | succ k hk ih =>
+        by_cases hP_prev : P (L' + k)
         · obtain ⟨m, hm1, hm2, hm3, hm4⟩ := ih hP_prev
           exact ⟨m, hm1, by omega, hm3, hm4⟩
         · refine ⟨L' + (k + 1 : ℕ), by omega, by omega, hPk, ?_⟩

@@ -296,14 +296,17 @@ theorem SetTheory.Set.card_erase {n:ℕ} (h: n ≥ 1) {X:Set} (hX: X.has_card n)
 /-- Proposition 3.6.8 (Uniqueness of cardinality) -/
 theorem SetTheory.Set.card_uniq {X:Set} {n m:ℕ} (h1: X.has_card n) (h2: X.has_card m) : n = m := by
   -- This proof is written to follow the structure of the original text.
-  revert X m; induction' n with n hn
-  . intro _ _ h1 h2; rw [has_card_zero] at h1; contrapose! h1
+  revert X m
+  induction n with
+  | zero =>
+    intro _ _ h1 h2; rw [has_card_zero] at h1; contrapose! h1
     apply pos_card_nonempty _ h2; omega
-  intro X m h1 h2
-  have : X ≠ ∅ := pos_card_nonempty (by omega) h1
-  obtain ⟨x, hx⟩ := nonempty_def this
-  have : m ≠ 0 := by contrapose! this; simpa [has_card_zero, this] using h2
-  specialize hn (card_erase ?_ h1 ⟨ _, hx ⟩) (card_erase ?_ h2 ⟨ _, hx ⟩) <;> omega
+  | succ n hn =>
+    intro X m h1 h2
+    have : X ≠ ∅ := pos_card_nonempty (by omega) h1
+    obtain ⟨x, hx⟩ := nonempty_def this
+    have : m ≠ 0 := by contrapose! this; simpa [has_card_zero, this] using h2
+    specialize hn (card_erase ?_ h1 ⟨ _, hx ⟩) (card_erase ?_ h2 ⟨ _, hx ⟩) <;> omega
 
 lemma SetTheory.Set.Example_3_6_8_a: ({0,1,2}:Set).has_card 3 := by
   rw [has_card_iff]
@@ -344,12 +347,14 @@ abbrev SetTheory.Set.infinite (X:Set) : Prop := ¬ finite X
 /-- Exercise 3.6.3, phrased using Mathlib natural numbers -/
 theorem SetTheory.Set.bounded_on_finite {n:ℕ} (f: Fin n → nat) : ∃ M, ∀ i, (f i:ℕ) ≤ M := by
   -- [Exercise solution]
-  induction' n with n ih
-  · use 0
+  induction n with
+  | zero =>
+    use 0
     intro i
     have := Fin.toNat_lt i
     omega
-  · let f' : Fin n → nat := fun i ↦ f (Fin_embed n (n + 1) (by omega) i)
+  | succ n ih =>
+    let f' : Fin n → nat := fun i ↦ f (Fin_embed n (n + 1) (by omega) i)
     obtain ⟨M', hM'⟩ := ih f'
     let last : Fin (n + 1) := Fin_mk (n + 1) n (by omega)
     use max M' (f last : ℕ)
@@ -515,11 +520,13 @@ theorem SetTheory.Set.card_union {X Y:Set} (hX: X.finite) (hY: Y.finite) :
     (X ∪ Y).finite ∧ (X ∪ Y).card ≤ X.card + Y.card := by
   -- [Exercise solution]
   obtain ⟨m, hm⟩ := hY
-  induction' m with m ih generalizing Y
-  · have hYe : Y = ∅ := has_card_zero.mp hm
+  induction m generalizing Y with
+  | zero =>
+    have hYe : Y = ∅ := has_card_zero.mp hm
     rw [hYe, union_empty, empty_card_eq_zero]
     exact ⟨hX, by omega⟩
-  · have hYne : Y ≠ ∅ := pos_card_nonempty (by omega) hm
+  | succ m ih =>
+    have hYne : Y ≠ ∅ := pos_card_nonempty (by omega) hm
     obtain ⟨y, hy⟩ := nonempty_def hYne
     set Y' := Y \ {y}
     have hY'card : Y'.has_card m := by
@@ -553,11 +560,13 @@ theorem SetTheory.Set.card_union_disjoint {X Y:Set} (hX: X.finite) (hY: Y.finite
   (hdisj: Disjoint X Y) : (X ∪ Y).card = X.card + Y.card := by
   -- [Exercise solution]
   obtain ⟨m, hm⟩ := hY
-  induction' m with m ih generalizing Y
-  · have hYe : Y = ∅ := has_card_zero.mp hm
+  induction m generalizing Y with
+  | zero =>
+    have hYe : Y = ∅ := has_card_zero.mp hm
     rw [hYe, union_empty, empty_card_eq_zero]
     omega
-  · have hYne : Y ≠ ∅ := pos_card_nonempty (by omega) hm
+  | succ m ih =>
+    have hYne : Y ≠ ∅ := pos_card_nonempty (by omega) hm
     obtain ⟨y, hy⟩ := nonempty_def hYne
     set Y' := Y \ {y}
     have hY'card : Y'.has_card m := by
@@ -597,8 +606,9 @@ theorem SetTheory.Set.card_subset {X Y:Set} (hX: X.finite) (hY: Y ⊆ X) :
     Y.finite ∧ Y.card ≤ X.card := by
   -- [Exercise solution]
   obtain ⟨n, hn⟩ := hX
-  induction' n with n ih generalizing X Y
-  · have hXe : X = ∅ := has_card_zero.mp hn
+  induction n generalizing X Y with
+  | zero =>
+    have hXe : X = ∅ := has_card_zero.mp hn
     have hYe : Y = ∅ := by
       ext z
       simp only [not_mem_empty, iff_false]
@@ -608,7 +618,8 @@ theorem SetTheory.Set.card_subset {X Y:Set} (hX: X.finite) (hY: Y ⊆ X) :
       exact not_mem_empty z this
     rw [hXe, hYe, empty_card_eq_zero]
     exact ⟨empty_finite, le_refl 0⟩
-  · by_cases hYe : Y = ∅
+  | succ n ih =>
+    by_cases hYe : Y = ∅
     · rw [hYe, empty_card_eq_zero]
       exact ⟨empty_finite, Nat.zero_le _⟩
     · obtain ⟨y, hy⟩ := nonempty_def hYe
@@ -659,8 +670,9 @@ theorem SetTheory.Set.card_image {X Y:Set} (hX: X.finite) (f: X → Y) :
     (image f X).finite ∧ (image f X).card ≤ X.card := by
   -- [Exercise solution]
   obtain ⟨n, hn⟩ := hX
-  induction' n with n ih generalizing X
-  · have hXe : X = ∅ := has_card_zero.mp hn
+  induction n generalizing X with
+  | zero =>
+    have hXe : X = ∅ := has_card_zero.mp hn
     have himg : image f X = ∅ := by
       ext z
       rw [mem_image]
@@ -671,7 +683,8 @@ theorem SetTheory.Set.card_image {X Y:Set} (hX: X.finite) (f: X → Y) :
     have hXcard : X.card = 0 := by rw [hXe, empty_card_eq_zero]
     rw [himg, empty_card_eq_zero, hXcard]
     exact ⟨empty_finite, le_refl 0⟩
-  · have hXne : X ≠ ∅ := pos_card_nonempty (by omega) hn
+  | succ n ih =>
+    have hXne : X ≠ ∅ := pos_card_nonempty (by omega) hn
     obtain ⟨x, hx⟩ := nonempty_def hXne
     set X' := X \ {x}
     have hX'card : X'.has_card n := by
@@ -733,15 +746,17 @@ theorem SetTheory.Set.card_prod {X Y:Set} (hX: X.finite) (hY: Y.finite) :
     (X ×ˢ Y).finite ∧ (X ×ˢ Y).card = X.card * Y.card := by
   -- [Exercise solution]
   obtain ⟨m, hm⟩ := hY
-  induction' m with m ih generalizing Y
-  · have hYe : Y = ∅ := has_card_zero.mp hm
+  induction m generalizing Y with
+  | zero =>
+    have hYe : Y = ∅ := has_card_zero.mp hm
     have hpe : X ×ˢ Y = ∅ := by
       ext z
       simp [mem_cartesian, hYe]
     have hYcard : Y.card = 0 := by rw [hYe, empty_card_eq_zero]
     rw [hpe, empty_card_eq_zero, hYcard, Nat.mul_zero]
     exact ⟨empty_finite, rfl⟩
-  · have hYne : Y ≠ ∅ := pos_card_nonempty (by omega) hm
+  | succ m ih =>
+    have hYne : Y ≠ ∅ := pos_card_nonempty (by omega) hm
     obtain ⟨y, hy⟩ := nonempty_def hYne
     set Y' := Y \ {y}
     have hY'card : Y'.has_card m := by
@@ -817,8 +832,9 @@ theorem SetTheory.Set.card_pow {X Y:Set} (hY: Y.finite) (hX: X.finite) :
     (Y ^ X).finite ∧ (Y ^ X).card = Y.card ^ X.card := by
   -- [Exercise solution]
   obtain ⟨n, hn⟩ := hX
-  induction' n with n ih generalizing X
-  · have hXe : X = ∅ := has_card_zero.mp hn
+  induction n generalizing X with
+  | zero =>
+    have hXe : X = ∅ := has_card_zero.mp hn
     have h_card1 : (Y ^ X).has_card 1 := by
       rw [has_card_iff]
       use fun _ ↦ Fin_mk 1 0 (by omega)
@@ -842,7 +858,8 @@ theorem SetTheory.Set.card_pow {X Y:Set} (hY: Y.finite) (hX: X.finite) :
     have hXcard : X.card = 0 := by rw [hXe, empty_card_eq_zero]
     rw [hXcard, pow_zero]
     exact ⟨⟨1, h_card1⟩, has_card_to_card h_card1⟩
-  · have hXne : X ≠ ∅ := pos_card_nonempty (by omega) hn
+  | succ n ih =>
+    have hXne : X ≠ ∅ := pos_card_nonempty (by omega) hn
     obtain ⟨x, hx⟩ := nonempty_def hXne
     set X' := X \ {x}
     have hX'card : X'.has_card n := by
@@ -1107,8 +1124,9 @@ theorem SetTheory.Set.pigeonhole_principle {n:ℕ} {A: Fin n → Set}
       ((Fin k).iUnion (fun i ↦ A (Fin_embed k n hk i))).finite ∧
       ((Fin k).iUnion (fun i ↦ A (Fin_embed k n hk i))).card ≤ k := by
     intro k
-    induction' k with k ih
-    · intro hk
+    induction k with
+    | zero =>
+      intro hk
       have h_empty : (Fin 0).iUnion (fun i ↦ A (Fin_embed 0 n hk i)) = ∅ := by
         ext x
         rw [mem_iUnion]
@@ -1118,7 +1136,8 @@ theorem SetTheory.Set.pigeonhole_principle {n:ℕ} {A: Fin n → Set}
         omega
       rw [h_empty, empty_card_eq_zero]
       exact ⟨empty_finite, le_refl 0⟩
-    · intro hk
+    | succ k ih =>
+      intro hk
       have hk' : k ≤ n := by omega
       obtain ⟨hUfin, hUcard⟩ := ih hk'
       let i_last : Fin n := Fin_mk n k (by omega)
@@ -1369,8 +1388,9 @@ theorem SetTheory.Set.card_iUnion_card_disjoint {n m: ℕ} {S : Fin n → Set}
     (hSd : Pairwise fun i j => Disjoint (S i) (S j)) :
     ((Fin n).iUnion S).finite ∧ ((Fin n).iUnion S).card = n * m := by
   -- [Exercise solution]
-  induction' n with n ih
-  · have h_empty : (Fin 0).iUnion S = ∅ := by
+  induction n with
+  | zero =>
+    have h_empty : (Fin 0).iUnion S = ∅ := by
       ext x
       rw [mem_iUnion]
       simp only [not_mem_empty, iff_false, not_exists]
@@ -1379,7 +1399,8 @@ theorem SetTheory.Set.card_iUnion_card_disjoint {n m: ℕ} {S : Fin n → Set}
       omega
     rw [h_empty, empty_card_eq_zero, Nat.zero_mul]
     exact ⟨empty_finite, rfl⟩
-  · let S' : Fin n → Set := fun i ↦ S (Fin.castSucc i)
+  | succ n ih =>
+    let S' : Fin n → Set := fun i ↦ S (Fin.castSucc i)
     have hSc' : ∀ i, (S' i).has_card m := fun i ↦ hSc (Fin.castSucc i)
     have hSd' : Pairwise fun i j => Disjoint (S' i) (S' j) := by
       intro i j hij
@@ -1706,8 +1727,9 @@ theorem SetTheory.Set.Permutations_ih (n: ℕ):
 theorem SetTheory.Set.Permutations_card (n: ℕ):
     (Permutations n).card = n.factorial := by
   -- [Exercise solution]
-  induction' n with n ih
-  · have h_card1 : (Permutations 0).has_card 1 := by
+  induction n with
+  | zero =>
+    have h_card1 : (Permutations 0).has_card 1 := by
       rw [has_card_iff]
       use fun _ ↦ Fin_mk 1 0 (by omega)
       constructor
@@ -1723,7 +1745,8 @@ theorem SetTheory.Set.Permutations_card (n: ℕ):
         rw [Fin.coe_inj, Fin.toNat_mk]
         omega
     rw [has_card_to_card h_card1, Nat.factorial_zero]
-  · rw [Permutations_ih n, ih, Nat.factorial_succ]
+  | succ n ih =>
+    rw [Permutations_ih n, ih, Nat.factorial_succ]
 
 /-- Connections with Mathlib's {name}`Finite` -/
 theorem SetTheory.Set.finite_iff_finite {X:Set} : X.finite ↔ Finite X := by

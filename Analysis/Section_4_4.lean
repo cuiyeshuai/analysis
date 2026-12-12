@@ -191,11 +191,13 @@ theorem Rat.exist_approx_sqrt_two {ε:ℚ} (hε:ε>0) : ∃ x ≥ (0:ℚ), x^2 <
   -- This proof is written to follow the structure of the original text.
   by_contra! h
   have (n:ℕ): (n*ε)^2 < 2 := by
-    induction' n with n hn; simp
-    simp [add_mul]
-    apply lt_of_le_of_ne (h (n*ε) (by positivity) hn)
-    have := not_exist_sqrt_two
-    aesop
+    induction n with
+    | zero => simp
+    | succ n hn =>
+      simp [add_mul]
+      apply lt_of_le_of_ne (h (n*ε) (by positivity) hn)
+      have := not_exist_sqrt_two
+      aesop
   obtain ⟨n, hn⟩ := Nat.exists_gt (2/ε)
   rw [gt_iff_lt, div_lt_iff₀', mul_comm, ←sq_lt_sq₀] at hn <;> try positivity
   grind

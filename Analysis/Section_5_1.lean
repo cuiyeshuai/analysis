@@ -195,9 +195,9 @@ example (ε:ℚ) : ¬ ε.Steady ((fun n:ℕ ↦ (2 ^ n:ℚ) ):Sequence) := by
   rw [hdiff, abs_of_nonneg (by positivity)] at hclose
   have hpow : ∀ n : ℕ, n < 2 ^ n := by
     intro n
-    induction' n with k ih
-    · norm_num
-    · rw [pow_succ]; omega
+    induction n with
+    | zero => norm_num
+    | succ k ih => rw [pow_succ]; omega
   have hlt : (N : ℚ) < (2 ^ N : ℚ) := by exact_mod_cast hpow N
   linarith
 
@@ -500,16 +500,17 @@ example : ¬((fun n:ℕ ↦ (-1:ℚ)^n):Sequence).IsCauchy := by
 /-- Lemma 5.1.14 -/
 lemma IsBounded.finite {n:ℕ} (a: Fin n → ℚ) : ∃ M ≥ 0,  BoundedBy a M := by
   -- this proof is written to follow the structure of the original text.
-  induction' n with n hn
-  . use 0; simp
-  set a' : Fin n → ℚ := fun m ↦ a m.castSucc
-  obtain ⟨M, hpos, hM⟩ := hn a'
-  have h1 : BoundedBy a' (M + |a (Fin.ofNat _ n)|) := fun m ↦ (hM m).trans (by simp)
-  have h2 : |a (Fin.ofNat _ n)| ≤ M + |a (Fin.ofNat _ n)| := by simp [hpos]
-  refine ⟨ M + |a (Fin.ofNat _ n)|, by positivity, ?_ ⟩
-  intro m; obtain ⟨ j, rfl ⟩ | rfl := Fin.eq_castSucc_or_eq_last m
-  . grind
-  convert h2; simp
+  induction n with
+  | zero => use 0; simp
+  | succ n hn =>
+    set a' : Fin n → ℚ := fun m ↦ a m.castSucc
+    obtain ⟨M, hpos, hM⟩ := hn a'
+    have h1 : BoundedBy a' (M + |a (Fin.ofNat _ n)|) := fun m ↦ (hM m).trans (by simp)
+    have h2 : |a (Fin.ofNat _ n)| ≤ M + |a (Fin.ofNat _ n)| := by simp [hpos]
+    refine ⟨ M + |a (Fin.ofNat _ n)|, by positivity, ?_ ⟩
+    intro m; obtain ⟨ j, rfl ⟩ | rfl := Fin.eq_castSucc_or_eq_last m
+    . grind
+    convert h2; simp
 
 /-- Lemma 5.1.15 (Cauchy sequences are bounded) / Exercise 5.1.1 -/
 lemma Sequence.isBounded_of_isCauchy {a:Sequence} (h: a.IsCauchy) : a.IsBounded := by

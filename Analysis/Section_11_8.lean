@@ -314,8 +314,10 @@ theorem Partition.sum_of_α_length  {I: BoundedInterval} (P: Partition I) (α: �
   -- [Exercise solution]
   generalize hcard : P.intervals.card = n
   revert I
-  induction' n with n hn <;> intro I P hcard
-  · rw [Finset.card_eq_zero] at hcard
+  induction n with
+  | zero =>
+    intro I P hcard
+    rw [Finset.card_eq_zero] at hcard
     have hI : (I : Set ℝ) = ∅ := by
       ext x
       simp only [Set.mem_empty_iff_false, iff_false]
@@ -323,154 +325,156 @@ theorem Partition.sum_of_α_length  {I: BoundedInterval} (P: Partition I) (α: �
       obtain ⟨J, hJ, _⟩ := (P.exists_unique x hx).exists
       simp [hcard] at hJ
     rw [hcard, Finset.sum_empty, α_length_of_empty _ hI]
-  by_cases h : Subsingleton (I : Set ℝ)
-  · by_cases hne : (I : Set ℝ).Nonempty
-    · obtain ⟨x₀, hx₀⟩ := hne
-      have hI_eq : (I : Set ℝ) = {x₀} := by
-        ext y
-        simp only [Set.mem_singleton_iff]
-        exact ⟨fun hy ↦ congrArg Subtype.val (h.elim ⟨y, hy⟩ ⟨x₀, hx₀⟩), fun hy ↦ hy ▸ hx₀⟩
-      have hI_Icc : I = Icc x₀ x₀ := BoundedInterval.eq_Icc_of_eq_singleton hI_eq
-      subst hI_Icc
-      obtain ⟨K, ⟨hK, hxK⟩, huniq⟩ := P.exists_unique x₀ (by simp [mem_iff])
-      have hK_sub : Subsingleton (K : Set ℝ) := by
-        rw [Set.subsingleton_coe] at h ⊢
-        intro a ha b hb
-        exact h (P.contains K hK a ha) (P.contains K hK b hb)
-      have hK_eq_set : (K : Set ℝ) = {x₀} := by
-        ext y
-        simp only [Set.mem_singleton_iff]
-        exact ⟨fun hy ↦ congrArg Subtype.val (hK_sub.elim ⟨y, hy⟩ ⟨x₀, hxK⟩), fun hy ↦ hy ▸ hxK⟩
-      have hK_eq : K = Icc x₀ x₀ := BoundedInterval.eq_Icc_of_eq_singleton hK_eq_set
-      rw [← Finset.add_sum_erase _ _ hK]
-      have h_rest : ∑ J ∈ P.intervals.erase K, α[J]ₗ = 0 := by
-        apply Finset.sum_eq_zero
-        intro J hJ
-        have hJK : J ≠ K := (Finset.mem_erase.mp hJ).1
-        have hJP : J ∈ P.intervals := Finset.mem_of_mem_erase hJ
-        have hJ_empty : (J : Set ℝ) = ∅ := by
-          ext y
-          simp only [Set.mem_empty_iff_false, iff_false]
-          intro hyJ
-          have hyI : y ∈ Icc x₀ x₀ := P.contains J hJP y hyJ
-          have hyx : y = x₀ := by
-            simp only [mem_iff, set_Icc, Set.mem_Icc] at hyI
-            linarith
-          subst hyx
-          exact hJK (huniq J ⟨hJP, hyJ⟩)
-        exact α_length_of_empty α hJ_empty
-      rw [h_rest, add_zero, hK_eq]
-    · rw [Set.not_nonempty_iff_eq_empty] at hne
-      have h_zero : ∀ J ∈ P.intervals, α[J]ₗ = 0 := by
-        intro J hJ
-        have hJ_empty : (J : Set ℝ) = ∅ := by
-          ext x
-          simp only [Set.mem_empty_iff_false, iff_false]
-          intro hx
-          have hxI : x ∈ (I : Set ℝ) := P.contains J hJ x hx
-          rw [hne] at hxI
-          exact hxI
-        exact α_length_of_empty α hJ_empty
-      rw [Finset.sum_eq_zero h_zero, α_length_of_empty α hne]
-  rw [BoundedInterval.length_of_subsingleton, BoundedInterval.length] at h
-  simp only [max_eq_right_iff, sub_nonpos, not_le] at h
-  have : ∃ K L : BoundedInterval, K ∈ P ∧ I.joins' L K := by
-    by_cases hI' : I.b ∈ I
-    · obtain ⟨K, hK, hbK⟩ := (P.exists_unique I.b hI').exists
-      have hKI : K ⊆ I := P.contains K hK
-      by_cases hsub : Subsingleton (K : Set ℝ)
-      · simp_all [mem_iff]
-        have hK_eq_set : (K : Set ℝ) = {I.b} := by
+  | succ n hn =>
+    intro I P hcard
+    by_cases h : Subsingleton (I : Set ℝ)
+    · by_cases hne : (I : Set ℝ).Nonempty
+      · obtain ⟨x₀, hx₀⟩ := hne
+        have hI_eq : (I : Set ℝ) = {x₀} := by
           ext y
           simp only [Set.mem_singleton_iff]
-          exact ⟨fun hy ↦ hsub hy hbK, fun hy ↦ hy ▸ hbK⟩
-        have : K = Icc I.b I.b := BoundedInterval.eq_Icc_of_eq_singleton hK_eq_set
-        subst this
+          exact ⟨fun hy ↦ congrArg Subtype.val (h.elim ⟨y, hy⟩ ⟨x₀, hx₀⟩), fun hy ↦ hy ▸ hx₀⟩
+        have hI_Icc : I = Icc x₀ x₀ := BoundedInterval.eq_Icc_of_eq_singleton hI_eq
+        subst hI_Icc
+        obtain ⟨K, ⟨hK, hxK⟩, huniq⟩ := P.exists_unique x₀ (by simp [mem_iff])
+        have hK_sub : Subsingleton (K : Set ℝ) := by
+          rw [Set.subsingleton_coe] at h ⊢
+          intro a ha b hb
+          exact h (P.contains K hK a ha) (P.contains K hK b hb)
+        have hK_eq_set : (K : Set ℝ) = {x₀} := by
+          ext y
+          simp only [Set.mem_singleton_iff]
+          exact ⟨fun hy ↦ congrArg Subtype.val (hK_sub.elim ⟨y, hy⟩ ⟨x₀, hxK⟩), fun hy ↦ hy ▸ hxK⟩
+        have hK_eq : K = Icc x₀ x₀ := BoundedInterval.eq_Icc_of_eq_singleton hK_eq_set
+        rw [← Finset.add_sum_erase _ _ hK]
+        have h_rest : ∑ J ∈ P.intervals.erase K, α[J]ₗ = 0 := by
+          apply Finset.sum_eq_zero
+          intro J hJ
+          have hJK : J ≠ K := (Finset.mem_erase.mp hJ).1
+          have hJP : J ∈ P.intervals := Finset.mem_of_mem_erase hJ
+          have hJ_empty : (J : Set ℝ) = ∅ := by
+            ext y
+            simp only [Set.mem_empty_iff_false, iff_false]
+            intro hyJ
+            have hyI : y ∈ Icc x₀ x₀ := P.contains J hJP y hyJ
+            have hyx : y = x₀ := by
+              simp only [mem_iff, set_Icc, Set.mem_Icc] at hyI
+              linarith
+            subst hyx
+            exact hJK (huniq J ⟨hJP, hyJ⟩)
+          exact α_length_of_empty α hJ_empty
+        rw [h_rest, add_zero, hK_eq]
+      · rw [Set.not_nonempty_iff_eq_empty] at hne
+        have h_zero : ∀ J ∈ P.intervals, α[J]ₗ = 0 := by
+          intro J hJ
+          have hJ_empty : (J : Set ℝ) = ∅ := by
+            ext x
+            simp only [Set.mem_empty_iff_false, iff_false]
+            intro hx
+            have hxI : x ∈ (I : Set ℝ) := P.contains J hJ x hx
+            rw [hne] at hxI
+            exact hxI
+          exact α_length_of_empty α hJ_empty
+        rw [Finset.sum_eq_zero h_zero, α_length_of_empty α hne]
+    rw [BoundedInterval.length_of_subsingleton, BoundedInterval.length] at h
+    simp only [max_eq_right_iff, sub_nonpos, not_le] at h
+    have : ∃ K L : BoundedInterval, K ∈ P ∧ I.joins' L K := by
+      by_cases hI' : I.b ∈ I
+      · obtain ⟨K, hK, hbK⟩ := (P.exists_unique I.b hI').exists
+        have hKI : K ⊆ I := P.contains K hK
+        by_cases hsub : Subsingleton (K : Set ℝ)
+        · simp_all [mem_iff]
+          have hK_eq_set : (K : Set ℝ) = {I.b} := by
+            ext y
+            simp only [Set.mem_singleton_iff]
+            exact ⟨fun hy ↦ hsub hy hbK, fun hy ↦ hy ▸ hbK⟩
+          have : K = Icc I.b I.b := BoundedInterval.eq_Icc_of_eq_singleton hK_eq_set
+          subst this
+          cases I with
+          | Ioo _ _ => simp at hI'
+          | Icc a b => use Icc b b, hK, Ico a b; apply BoundedInterval.join_Ico_Icc' <;> order
+          | Ioc a b => use Icc b b, hK, Ioo a b; apply BoundedInterval.join_Ioo_Icc' <;> order
+          | Ico _ _ => simp at hI'
+        simp [BoundedInterval.length_of_subsingleton, -Set.subsingleton_coe] at hsub
+        have hKI' := _root_.trans (_root_.trans K.Ioo_subset hKI) I.subset_Icc
+        simp only [subset_iff] at hKI'
+        have hKb : K.b = I.b := by
+          rw [le_antisymm_iff]; constructor
+          · apply csSup_le_csSup bddAbove_Icc (by simp [hsub]) at hKI'
+            simp_all [csSup_Ioo hsub, csSup_Icc (le_of_lt h)]
+          have := K.subset_Icc _ hbK; simp [mem_iff] at this; exact this.2
+        have hKA : I.a ≤ K.a := by
+          apply csInf_le_csInf bddBelow_Icc (by simp [hsub]) at hKI'
+          simp_all [csInf_Icc (le_of_lt h), csInf_Ioo]
         cases I with
-        | Ioo _ _ => simp at hI'
-        | Icc a b => use Icc b b, hK, Ico a b; apply BoundedInterval.join_Ico_Icc' <;> order
-        | Ioc a b => use Icc b b, hK, Ioo a b; apply BoundedInterval.join_Ioo_Icc' <;> order
-        | Ico _ _ => simp at hI'
-      simp [BoundedInterval.length_of_subsingleton, -Set.subsingleton_coe] at hsub
-      have hKI' := _root_.trans (_root_.trans K.Ioo_subset hKI) I.subset_Icc
-      simp only [subset_iff] at hKI'
-      have hKb : K.b = I.b := by
-        rw [le_antisymm_iff]; constructor
-        · apply csSup_le_csSup bddAbove_Icc (by simp [hsub]) at hKI'
-          simp_all [csSup_Ioo hsub, csSup_Icc (le_of_lt h)]
-        have := K.subset_Icc _ hbK; simp [mem_iff] at this; exact this.2
-      have hKA : I.a ≤ K.a := by
-        apply csInf_le_csInf bddBelow_Icc (by simp [hsub]) at hKI'
-        simp_all [csInf_Icc (le_of_lt h), csInf_Ioo]
+        | Ioo _ _ => simp [mem_iff] at hI'
+        | Icc a₁ b₁ =>
+          use K; cases K with
+          | Ioo _ _ => simp [mem_iff, subset_iff] at *; grind
+          | Icc c₂ b₂ => use Ico a₁ c₂, hK; simp_all; apply BoundedInterval.join_Ico_Icc' <;> order
+          | Ioc c₂ b₂ => use Icc a₁ c₂, hK; simp_all; apply BoundedInterval.join_Icc_Ioc' <;> order
+          | Ico _ _ => simp [mem_iff] at *; grind
+        | Ioc a₁ b₁ =>
+          use K; cases K with
+          | Ioo _ _ => simp_all [mem_iff]
+          | Icc c₂ b₂ =>
+            use Ioo a₁ c₂, hK
+            simp_all [subset_iff]
+            have : c₂ ∈ Set.Icc c₂ b₁ := by grind
+            apply hKI at this; grind [BoundedInterval.join_Ioo_Icc']
+          | Ioc c₂ b₂ => use Ioc a₁ c₂, hK; simp_all; apply BoundedInterval.join_Ioc_Ioc' <;> order
+          | Ico _ _ => simp [mem_iff, subset_iff] at *; grind
+        | Ico _ _ => simp [mem_iff] at hI'
+      obtain ⟨c, hc, hK⟩ := P.exist_right h hI'
       cases I with
-      | Ioo _ _ => simp [mem_iff] at hI'
-      | Icc a₁ b₁ =>
-        use K; cases K with
-        | Ioo _ _ => simp [mem_iff, subset_iff] at *; grind
-        | Icc c₂ b₂ => use Ico a₁ c₂, hK; simp_all; apply BoundedInterval.join_Ico_Icc' <;> order
-        | Ioc c₂ b₂ => use Icc a₁ c₂, hK; simp_all; apply BoundedInterval.join_Icc_Ioc' <;> order
-        | Ico _ _ => simp [mem_iff] at *; grind
-      | Ioc a₁ b₁ =>
-        use K; cases K with
-        | Ioo _ _ => simp_all [mem_iff]
-        | Icc c₂ b₂ =>
-          use Ioo a₁ c₂, hK
-          simp_all [subset_iff]
-          have : c₂ ∈ Set.Icc c₂ b₁ := by grind
-          apply hKI at this; grind [BoundedInterval.join_Ioo_Icc']
-        | Ioc c₂ b₂ => use Ioc a₁ c₂, hK; simp_all; apply BoundedInterval.join_Ioc_Ioc' <;> order
-        | Ico _ _ => simp [mem_iff, subset_iff] at *; grind
-      | Ico _ _ => simp [mem_iff] at hI'
-    obtain ⟨c, hc, hK⟩ := P.exist_right h hI'
-    cases I with
-    | Ioo a₁ b₁ =>
-      obtain hK | hK := hK <;> simp_all [mem_iff]
-      · use Ioo c b₁, hK, Ioc a₁ c; apply BoundedInterval.join_Ioc_Ioo' <;> simp_all
-      use Ico c b₁, hK, Ioo a₁ c
-      apply P.contains at hK; simp [subset_iff] at hK
-      have : c ∈ Set.Ico c b₁ := by grind
-      grind [BoundedInterval.join_Ioo_Ico']
-    | Icc _ _ => simp [mem_iff] at hI' h; order
-    | Ioc _ _ => simp [mem_iff] at hI' h; order
-    | Ico a₁ b₁ =>
-      obtain hK | hK := hK <;> simp_all [mem_iff]
-      · use Ioo c b₁, hK, Icc a₁ c; grind [BoundedInterval.join_Icc_Ioo']
-      use Ico c b₁, hK, Ico a₁ c; grind [BoundedInterval.join_Ico_Ico']
-  obtain ⟨K, L, hK, ⟨⟨h1, h2, _⟩, hα_join⟩⟩ := this
-  have hP'_ex : ∃ P' : Partition L, P'.intervals = P.intervals.erase K := by
-    refine ⟨{
-      intervals := P.intervals.erase K
-      exists_unique := fun x hx => by
-        have hxI : x ∈ I := by
-          simp only [mem_iff, h2, Set.mem_union]
-          left; exact hx
-        have hxK : x ∉ K := by
-          intro hxK
-          have hmem : x ∈ (L : Set ℝ) ∩ (K : Set ℝ) := ⟨hx, hxK⟩
-          rw [h1] at hmem
-          exact hmem
-        obtain ⟨J, ⟨hJP, hxJ⟩, huniq⟩ := P.exists_unique x hxI
-        refine ⟨J, ⟨Finset.mem_erase.mpr ⟨?_, hJP⟩, hxJ⟩, ?_⟩
-        · rintro rfl; exact hxK hxJ
-        · intro J' ⟨hJ', hxJ'⟩
-          exact huniq J' ⟨Finset.mem_of_mem_erase hJ', hxJ'⟩
-      contains := fun J hJ x hx => by
-        have hJK : J ≠ K := (Finset.mem_erase.mp hJ).1
-        have hJP : J ∈ P.intervals := Finset.mem_of_mem_erase hJ
-        have hxI : x ∈ I := P.contains J hJP x hx
-        simp only [mem_iff, h2, Set.mem_union] at hxI
-        rcases hxI with hxL | hxK
-        · exact hxL
-        · exfalso
-          have hIx : x ∈ I := P.contains J hJP x hx
-          have heq := (P.exists_unique x hIx).unique ⟨hJP, hx⟩ ⟨hK, hxK⟩
-          exact hJK heq
-    }, rfl⟩
-  obtain ⟨P', hP'⟩ := hP'_ex
-  rw [hα_join α, ← Finset.add_sum_erase _ _ hK, ← hP', add_comm]
-  congr 1
-  apply hn
-  simp [hP', Finset.card_erase_of_mem hK, hcard]
+      | Ioo a₁ b₁ =>
+        obtain hK | hK := hK <;> simp_all [mem_iff]
+        · use Ioo c b₁, hK, Ioc a₁ c; apply BoundedInterval.join_Ioc_Ioo' <;> simp_all
+        use Ico c b₁, hK, Ioo a₁ c
+        apply P.contains at hK; simp [subset_iff] at hK
+        have : c ∈ Set.Ico c b₁ := by grind
+        grind [BoundedInterval.join_Ioo_Ico']
+      | Icc _ _ => simp [mem_iff] at hI' h; order
+      | Ioc _ _ => simp [mem_iff] at hI' h; order
+      | Ico a₁ b₁ =>
+        obtain hK | hK := hK <;> simp_all [mem_iff]
+        · use Ioo c b₁, hK, Icc a₁ c; grind [BoundedInterval.join_Icc_Ioo']
+        use Ico c b₁, hK, Ico a₁ c; grind [BoundedInterval.join_Ico_Ico']
+    obtain ⟨K, L, hK, ⟨⟨h1, h2, _⟩, hα_join⟩⟩ := this
+    have hP'_ex : ∃ P' : Partition L, P'.intervals = P.intervals.erase K := by
+      refine ⟨{
+        intervals := P.intervals.erase K
+        exists_unique := fun x hx => by
+          have hxI : x ∈ I := by
+            simp only [mem_iff, h2, Set.mem_union]
+            left; exact hx
+          have hxK : x ∉ K := by
+            intro hxK
+            have hmem : x ∈ (L : Set ℝ) ∩ (K : Set ℝ) := ⟨hx, hxK⟩
+            rw [h1] at hmem
+            exact hmem
+          obtain ⟨J, ⟨hJP, hxJ⟩, huniq⟩ := P.exists_unique x hxI
+          refine ⟨J, ⟨Finset.mem_erase.mpr ⟨?_, hJP⟩, hxJ⟩, ?_⟩
+          · rintro rfl; exact hxK hxJ
+          · intro J' ⟨hJ', hxJ'⟩
+            exact huniq J' ⟨Finset.mem_of_mem_erase hJ', hxJ'⟩
+        contains := fun J hJ x hx => by
+          have hJK : J ≠ K := (Finset.mem_erase.mp hJ).1
+          have hJP : J ∈ P.intervals := Finset.mem_of_mem_erase hJ
+          have hxI : x ∈ I := P.contains J hJP x hx
+          simp only [mem_iff, h2, Set.mem_union] at hxI
+          rcases hxI with hxL | hxK
+          · exact hxL
+          · exfalso
+            have hIx : x ∈ I := P.contains J hJP x hx
+            have heq := (P.exists_unique x hIx).unique ⟨hJP, hx⟩ ⟨hK, hxK⟩
+            exact hJK heq
+      }, rfl⟩
+    obtain ⟨P', hP'⟩ := hP'_ex
+    rw [hα_join α, ← Finset.add_sum_erase _ _ hK, ← hP', add_comm]
+    congr 1
+    apply hn
+    simp [hP', Finset.card_erase_of_mem hK, hcard]
 
 /-- Definition 11.8.5 (Piecewise constant RS integral). -/
 noncomputable abbrev PiecewiseConstantWith.RS_integ (f:ℝ → ℝ) {I: BoundedInterval} (P: Partition I) (α: ℝ → ℝ)   :

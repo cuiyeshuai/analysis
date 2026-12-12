@@ -76,13 +76,15 @@ theorem NNRealDecimal.surj (x:NNReal) : ∃ d:NNRealDecimal, x = d := by
   choose a ha using hdigit
   set d := mk (s 0) a; use d
   have hsum (n:ℕ) : s n * (10:NNReal)^(-n:ℝ) = s 0 + ∑ i ∈ .range n, a i * (10:NNReal)^(-i-1:ℝ) := by
-    induction' n with n hn; simp
-    rw [ha n]; calc
-      _ = s n * (10:NNReal)^(-n:ℝ) + a n * 10^(-n-1:ℝ) := by
-        simp [add_mul]; ring_nf; congr 1
-        rw [mul_assoc, ←rpow_add_one]; ring_nf; norm_num
-      _ = s 0 + (∑ i ∈ .range n, a i * (10:NNReal)^(-i-1:ℝ) + a n * 10^(-n-1:ℝ)) := by grind
-      _ = _ := by congr; symm; apply Finset.sum_range_succ
+    induction n with
+    | zero => simp
+    | succ n hn =>
+      rw [ha n]; calc
+        _ = s n * (10:NNReal)^(-n:ℝ) + a n * 10^(-n-1:ℝ) := by
+          simp [add_mul]; ring_nf; congr 1
+          rw [mul_assoc, ←rpow_add_one]; ring_nf; norm_num
+        _ = s 0 + (∑ i ∈ .range n, a i * (10:NNReal)^(-i-1:ℝ) + a n * 10^(-n-1:ℝ)) := by grind
+        _ = _ := by congr; symm; apply Finset.sum_range_succ
   have := (d.toNNReal_conv.tendsto_sum_tsum_nat).const_add (s 0:NNReal)
   convert_to Filter.atTop.Tendsto (fun n ↦ s n * (10:NNReal)^(-n:ℝ)) (nhds (d:NNReal)) at this
   . ext n; rw [hsum n]
@@ -112,18 +114,19 @@ theorem NNRealDecimal.not_inj : (1:NNReal) = (mk 1 fun _ ↦ 0) ∧ (1:NNReal) =
   simp at this
   apply tendsto_nhds_unique _ this
   convert_to Filter.atTop.Tendsto (fun n:ℕ ↦ 1 - (10:NNReal)^(-n:ℝ)) (nhds 1) using 2 with n
-  . induction' n with n hn
-    . simp
-    rw [Finset.sum_range_succ, hn, Nat.cast_add, Nat.cast_one, neg_add']
-    have : (10:NNReal)^(-n:ℝ) = 10^(-n-1:ℝ) * 10 := by
-      rw [←rpow_add_one]; simp; norm_num
-    simp [this, ←coe_inj]
-    rw [NNReal.coe_sub, NNReal.coe_sub]
-    . suffices h : ∀ c a : ℝ, c = 9 → 1 - a * 10 + c * a = 1 - a by apply h; norm_cast
-      grind
-    . apply rpow_le_one_of_one_le_of_nonpos; norm_num; linarith
-    rw [←rpow_add_one]
-    apply rpow_le_one_of_one_le_of_nonpos; norm_num; linarith; norm_num
+  . induction n with
+    | zero => simp
+    | succ n hn =>
+      rw [Finset.sum_range_succ, hn, Nat.cast_add, Nat.cast_one, neg_add']
+      have : (10:NNReal)^(-n:ℝ) = 10^(-n-1:ℝ) * 10 := by
+        rw [←rpow_add_one]; simp; norm_num
+      simp [this, ←coe_inj]
+      rw [NNReal.coe_sub, NNReal.coe_sub]
+      . suffices h : ∀ c a : ℝ, c = 9 → 1 - a * 10 + c * a = 1 - a by apply h; norm_cast
+        grind
+      . apply rpow_le_one_of_one_le_of_nonpos; norm_num; linarith
+      rw [←rpow_add_one]
+      apply rpow_le_one_of_one_le_of_nonpos; norm_num; linarith; norm_num
   convert Filter.Tendsto.const_sub (f := fun n:ℕ ↦ (10:NNReal)^(-n:ℝ)) (c := 0) 1 _; simp
   convert tendsto_pow_atTop_nhds_zero_of_lt_one (show (1/10:NNReal) < 1 by bound) with n
   rw [←rpow_natCast, one_div, inv_rpow, rpow_neg]

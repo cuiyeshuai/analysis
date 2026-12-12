@@ -559,10 +559,12 @@ theorem Sequence.bounded_of_cauchy {a:Sequence} (h: a.IsCauchy) : a.IsBounded :=
     _ ≤ 1 + |a N| := by linarith
   have hfin : ∀ (k : ℕ) (f : Fin k → ℝ), ∃ M ≥ 0, ∀ i, |f i| ≤ M := by
     intro k
-    induction' k with k ih
-    · intro f
+    induction k with
+    | zero =>
+      intro f
       exact ⟨0, le_refl 0, fun i ↦ Fin.elim0 i⟩
-    · intro f
+    | succ k ih =>
+      intro f
       obtain ⟨M, hM0, hM⟩ := ih (fun i : Fin k ↦ f i.castSucc)
       refine ⟨M + |f (Fin.last k)|, by positivity, fun i ↦ ?_⟩
       obtain ⟨j, rfl⟩ | rfl := Fin.eq_castSucc_or_eq_last i
@@ -966,9 +968,10 @@ theorem Sequence.lim_min {a b:Sequence} (ha: a.Convergent) (hb: b.Convergent) :
 /-- Exercise 6.1.1 -/
 theorem Sequence.mono_if {a: ℕ → ℝ} (ha: ∀ n, a (n+1) > a n) {n m:ℕ} (hnm: m > n) : a m > a n := by
   -- [Exercise solution]
-  induction' m with m ih
-  · omega
-  · rcases eq_or_lt_of_le (Nat.lt_succ_iff.mp hnm) with rfl | hlt
+  induction m with
+  | zero => omega
+  | succ m ih =>
+    rcases eq_or_lt_of_le (Nat.lt_succ_iff.mp hnm) with rfl | hlt
     · exact ha n
     · exact lt_trans (ih hlt) (ha m)
 
