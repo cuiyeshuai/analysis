@@ -64,7 +64,7 @@ abbrev Chapter2.Nat.map_add : ∀ (n m : Nat), (n + m).toNat = n.toNat + m.toNat
     rw [show zero = 0 from rfl, zero_add, _root_.Nat.zero_add]
   | succ k hk =>
     -- [Exercise solution]
-    rw [show succ k = k++ from rfl, succ_add, succ_toNat, succ_toNat, hk]
+    rw [succ_add, succ_toNat, succ_toNat, hk]
     ring
 
 /-- The conversion preserves multiplication. -/
@@ -75,7 +75,7 @@ abbrev Chapter2.Nat.map_mul : ∀ (n m : Nat), (n * m).toNat = n.toNat * m.toNat
   | zero =>
     rw [show zero = 0 from rfl, zero_mul, zero_toNat, _root_.Nat.zero_mul]
   | succ k hk =>
-    rw [show succ k = k++ from rfl, succ_mul, map_add, succ_toNat, hk]
+    rw [succ_mul, map_add, succ_toNat, hk]
     ring
 
 /-- The conversion preserves order. -/
@@ -112,7 +112,7 @@ lemma Chapter2.Nat.pow_eq_pow (n m : Chapter2.Nat) :
     rw [show zero = 0 from rfl, zero_toNat, pow_zero]
     rfl
   | succ k hk =>
-    rw [show succ k = k++ from rfl, succ_toNat, pow_succ, map_mul, ← hk, _root_.Nat.pow_succ]
+    rw [succ_toNat, pow_succ, map_mul, ← hk, _root_.Nat.pow_succ]
 
 
 /-- The Peano axioms for an abstract type {name}`Nat` -/
